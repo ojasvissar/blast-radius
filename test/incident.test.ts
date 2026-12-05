@@ -98,3 +98,21 @@ describe("incident flow (dry run)", () => {
     expect((await handleMessage("conv_abc", "OK 12", at(1))).reply).toMatch(/can't verify/);
   });
 });
+
+describe("merge safety", () => {
+  it("does not merge a PR whose head changed after checks", async () => {
+    setup("ok");
+    await openIncident(LEAD, "@br-demo/date-utils", "1.4.1", t0);
+    const repo = (await readIncident())!.repos["payments-api"];
+    const prs = (gh as unknown as { prs: Map<string, { number: number; headSha: string }> }).prs;
+    const checks = gh.checks.bind(gh);
+    gh.checks = async (name, sha) => {
+      const result = await checks(name, sha);
+      for (const pr of prs.values()) if (pr.number === repo.pr!.number) pr.headSha = "dry-pass-pushed";
+      return result;
+    };
+    const r = await handleMessage(J1, `OK ${await mergeRef("payments-api", repo.pr!.number)}`, at(5));
+    expect(r.reply).toMatch(/changed after its checks/);
+    expect((await readIncident())!.repos["payments-api"].status).toBe("awaiting_approval");
+  });
+});

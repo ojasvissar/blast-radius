@@ -18,7 +18,8 @@ export interface GitHub {
   openPr(input: { repo: string; branch: string; title: string; body: string; files: Record<string, string>; message: string }): Promise<CreatedPr>;
   checks(repo: string, sha: string): Promise<CheckSummary>;
   pr(repo: string, number: number): Promise<{ number: number; url: string; branch: string; headSha: string; merged: boolean }>;
-  merge(repo: string, number: number): Promise<void>;
+  /** Merges only if the PR head is still `sha` (the commit whose checks passed). */
+  merge(repo: string, number: number, sha: string): Promise<void>;
   comment(repo: string, number: number, body: string): Promise<void>;
 }
 
@@ -103,8 +104,8 @@ export class GitHubApi implements GitHub {
     return { number: r.number, url: r.html_url, branch: r.head.ref, headSha: r.head.sha, merged: r.merged };
   }
 
-  async merge(repo: string, number: number) {
-    await this.call("PUT", `/repos/${this.org}/${repo}/pulls/${number}/merge`, { merge_method: "squash" });
+  async merge(repo: string, number: number, sha: string) {
+    await this.call("PUT", `/repos/${this.org}/${repo}/pulls/${number}/merge`, { merge_method: "squash", sha });
   }
 
   async comment(repo: string, number: number, body: string) {
@@ -148,8 +149,9 @@ export class DryRunGitHub implements GitHub {
     return { ...found, url: `https://github.com/${this.org}/${repo}/pull/${number}` };
   }
 
-  async merge(repo: string, number: number) {
+  async merge(repo: string, number: number, sha: string) {
     const found = [...this.prs.values()].find((v) => v.number === number);
+    if (found && found.headSha !== sha) throw new Error(`head changed from ${sha} to ${found.headSha}`);
     if (found) found.merged = true;
     void repo;
   }

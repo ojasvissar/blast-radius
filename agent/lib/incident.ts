@@ -275,7 +275,19 @@ async function tryMerge(incident: Incident, repo: RepoState, a: ApprovalRequest,
     out.push({ to: incident.lead, reason: "lead-update", text: `${repo.repo} #${repo.pr.number} CI failed (${checks.failing}). Not merged; still NOT fixed.` });
     return `Not merged: CI failed on ${repo.repo} #${repo.pr.number} (${checks.failing}). It stays marked not fixed. ${repo.pr.url}`;
   }
-  await gh().merge(repo.repo, repo.pr.number);
+  if (!repo.pr.headSha) return `${repo.repo} #${repo.pr.number} has no checked commit yet.`;
+  try {
+    await gh().merge(repo.repo, repo.pr.number, repo.pr.headSha);
+  } catch (error) {
+    const live = await gh().pr(repo.repo, repo.pr.number).catch(() => undefined);
+    if (live && live.headSha !== repo.pr.headSha) {
+      repo.pr.headSha = live.headSha;
+      repo.pr.ci = "pending";
+      logEvent(incident, "pr_updated", `${repo.repo} #${repo.pr.number} changed after checks; re-checking before merge`, now);
+      return `${repo.repo} #${repo.pr.number} changed after its checks ran. It merges once the new commit's CI passes.`;
+    }
+    throw error;
+  }
   repo.status = "merged";
   a.status = "executed";
   a.result = "merged";
