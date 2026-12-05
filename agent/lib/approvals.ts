@@ -14,6 +14,7 @@ const APPROVE = /^(ok|okay|approve|approved|lgtm|merge|yes|yep|ship it)(?![a-z])
 const ROTATE = /^(rotate|rotated|approve rotate|ok rotate)(?![a-z])[\s:#,]*(\d+)?[\s.!]*$/i;
 const REFUSE = /^(no|nope|reject|deny|hold|don'?t|do not)(?![a-z])[\s:#,]*(\d+)?[\s.!]*$/i;
 // "skip legacy-billing, it's frozen": a reason after a comma/colon/dash or "because" is allowed.
+const CONDITIONAL = /\b(if|unless|when|until|once|after|only|but|later|maybe)\b/i;
 const SKIP = /^skip\s+([a-z0-9_-]+(?:\.[a-z0-9_-]+)*?)(?:[\s.!]*$|\s*[,;:]\s.*$|\s+(?:-|because|since|as|it'?s)\s.*$)/i;
 
 /** Strict parser: anything it can't map to exactly one action is "unclear". */
@@ -28,7 +29,8 @@ export function parseReply(raw: string): Reply {
   m = text.match(REFUSE);
   if (m) return { action: "refuse", ref: m[2] ? Number(m[2]) : undefined };
   m = text.match(SKIP);
-  if (m) return { action: "skip", repo: m[1].toLowerCase() };
+  // A conditional ("skip x, but only if CI fails") is not an order; ask instead of acting.
+  if (m && !CONDITIONAL.test(text.slice(m[1].length + 5))) return { action: "skip", repo: m[1].toLowerCase() };
   return { action: "unclear" };
 }
 
@@ -106,6 +108,8 @@ export function escalateOverdue(incident: Incident, leadName: string, now = new 
   const out: Outbox[] = [];
   const stalled: ApprovalRequest[] = [];
   for (const a of Object.values(incident.approvals)) {
+    const pr = a.kind === "merge" ? incident.repos[a.target]?.pr : undefined;
+    if (pr && pr.number === a.prNumber && pr.ci === "failure") continue; // nothing to approve until a rerun passes
     if (a.status === "pending" && a.escalatedAt) {
       const wait = Math.max(0, Date.parse(a.deadline) - Date.parse(a.requestedAt));
       if (now.getTime() - Date.parse(a.leadPingedAt ?? a.escalatedAt) >= wait) stalled.push(a);
