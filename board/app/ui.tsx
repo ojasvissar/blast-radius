@@ -395,9 +395,10 @@ export function IncidentBoard() {
                 <p>
                   Safe version <code>{incident.package.safeVersion}</code>
                   <span>·</span>Attack window{" "}
-                  {windowTime(incident.attackWindow.start)}–
-                  {windowTime(incident.attackWindow.end)} UTC ·{" "}
-                  {date(incident.attackWindow.start)}
+                  {date(incident.attackWindow.start)}{" "}
+                  {windowTime(incident.attackWindow.start)} –{" "}
+                  {date(incident.attackWindow.end)}{" "}
+                  {windowTime(incident.attackWindow.end)} UTC
                 </p>
               </div>
               <div className="incident-state">
@@ -448,7 +449,8 @@ export function IncidentBoard() {
                 </div>
                 <p>
                   {counts.unverifiableRepos}{" "}
-                  {counts.unverifiableRepos === 1 ? "repo" : "repos"} with unverifiable builds
+                  {counts.unverifiableRepos === 1 ? "repo" : "repos"} with
+                  unverifiable builds
                 </p>
               </article>
               <article>
