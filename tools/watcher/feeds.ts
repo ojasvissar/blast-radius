@@ -90,7 +90,7 @@ export async function githubMalware(since: Date, fetchImpl: typeof fetch = fetch
   const headers: Record<string, string> = { accept: "application/vnd.github+json", "user-agent": "blast-radius-watch", "x-github-api-version": "2022-11-28" };
   if (token) headers.authorization = `Bearer ${token}`;
   const items: GithubAdvisory[] = [];
-  for (let pages = 0; url && pages < 20; pages++) {
+  while (url) {
     const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(20_000) });
     if (!res.ok) throw new Error(`GitHub advisories ${res.status}`);
     const page = (await res.json()) as GithubAdvisory[];

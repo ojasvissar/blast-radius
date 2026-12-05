@@ -113,6 +113,25 @@ describe("feeds", () => {
     expect(list).toHaveLength(101);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
+  it("follows all GitHub advisory pages in a large backfill", async () => {
+    const fetch = vi.fn(async (url: string | URL | Request) => {
+      const page = Number(new URL(String(url)).searchParams.get("page") ?? "1");
+      const advisories = Array.from({ length: 100 }, (_, i) => ({
+        ghsa_id: `GHSA-${page}-${i + 1}`,
+        html_url: `https://github.com/advisories/GHSA-${page}-${i + 1}`,
+        summary: "Malware in evil-pkg",
+        published_at: "2026-12-05T10:00:00Z",
+        vulnerabilities: [{ package: { ecosystem: "npm", name: "evil-pkg" }, vulnerable_version_range: ">= 0" }],
+      }));
+      const init = page < 25
+        ? { headers: { link: `<https://api.github.com/advisories?page=${page + 1}>; rel="next"` } }
+        : undefined;
+      return Response.json(advisories, init);
+    }) as unknown as typeof globalThis.fetch;
+    const list = await githubMalware(new Date("2026-12-05T00:00:00Z"), fetch, undefined);
+    expect(list).toHaveLength(2500);
+    expect(fetch).toHaveBeenCalledTimes(25);
+  });
   it("stops GitHub advisory pagination when the last item is older than since", async () => {
     const fetch = vi.fn(async () => Response.json([
       {
