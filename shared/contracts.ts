@@ -5,6 +5,8 @@ export interface Advisory {
   ecosystem: "npm";
   package: string;
   badVersions: string[];
+  /** Version ranges (e.g. ">= 1.0.0, < 1.2.3") also treated as bad; set for GitHub advisories. */
+  badRanges?: string[];
   safeVersion: string;
   windowStart: Iso;
   windowEnd: Iso;

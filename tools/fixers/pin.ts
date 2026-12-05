@@ -1,8 +1,11 @@
+import { isBadVersion } from "../scanner/bad-version";
+
 export interface PinInput {
   packageJson: string;
   lockfile: string;
   pkg: string;
   badVersions: string[];
+  badRanges?: string[];
   safeVersion: string;
 }
 
@@ -16,7 +19,7 @@ export interface PinResult {
 type Json = Record<string, any>;
 
 /** Pins a package to its safe release in package.json and package-lock.json (v1-v3). */
-export function pinFiles({ packageJson, lockfile, pkg, badVersions, safeVersion }: PinInput): PinResult {
+export function pinFiles({ packageJson, lockfile, pkg, badVersions, badRanges, safeVersion }: PinInput): PinResult {
   const manifest = JSON.parse(packageJson) as Json;
   const lock = JSON.parse(lockfile) as Json;
   let changed = false;
@@ -36,7 +39,7 @@ export function pinFiles({ packageJson, lockfile, pkg, badVersions, safeVersion 
   }
 
   const fixEntry = (entry: Json) => {
-    if (!entry?.version || !badVersions.includes(entry.version)) return;
+    if (!entry?.version || !isBadVersion({ badVersions, badRanges }, entry.version)) return;
     const old = entry.version as string;
     entry.version = safeVersion;
     if (typeof entry.resolved === "string") entry.resolved = entry.resolved.replace(`-${old}.tgz`, `-${safeVersion}.tgz`);

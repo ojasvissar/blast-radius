@@ -67,7 +67,7 @@ export async function findAdvisory(pkg: string, rawVersion?: string): Promise<{ 
     if (!gh) return { osv: vulns.map((v) => v.id) };
     return {
       osv: vulns.map((v) => v.id),
-      advisory: { id: gh.id, ecosystem: "npm", package: pkg, badVersions: [version], safeVersion: "", windowStart: gh.published || new Date(now.getTime() - 7 * 86400_000).toISOString(), windowEnd: now.toISOString(), summary: gh.summary, source: "github", references: [gh.url] },
+      advisory: { id: gh.id, ecosystem: "npm", package: pkg, badVersions: [version], badRanges: gh.packages.map((p) => p.range), safeVersion: "", windowStart: gh.published || new Date(now.getTime() - 7 * 86400_000).toISOString(), windowEnd: now.toISOString(), summary: gh.summary, source: "github", references: [gh.url] },
     };
   }
   return {
@@ -129,7 +129,7 @@ function groupByPerson(items: Array<{ to: Person; line: string }>, header: strin
 async function openPinPr(incident: Incident, repo: string, files: { packageJson: string | null; lockfile: string | null }, source: "pin" | "devin" = "pin") {
   const a = incident.advisory;
   if (!files.packageJson || !files.lockfile) throw new Error(`${repo} has no package.json/package-lock.json`);
-  const pinned = pinFiles({ packageJson: files.packageJson, lockfile: files.lockfile, pkg: a.package, badVersions: a.badVersions, safeVersion: a.safeVersion });
+  const pinned = pinFiles({ packageJson: files.packageJson, lockfile: files.lockfile, pkg: a.package, badVersions: a.badVersions, badRanges: a.badRanges, safeVersion: a.safeVersion });
   const pr = await gh().openPr({
     repo,
     branch: `br/${incident.id.toLowerCase()}-pin-${a.package.replace(/[@/]/g, "-").replace(/^-/, "")}`,

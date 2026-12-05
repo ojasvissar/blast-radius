@@ -1,6 +1,7 @@
 import type { Advisory, BuildFinding, CiBuild, RepoFinding, ScopeReport } from "../../shared/contracts";
 import type { Owners } from "../../agent/lib/owners";
 import { assessBuilds } from "./ci";
+import { isBadVersion } from "./bad-version";
 import { findPackage, parsePackageLock } from "./lockfile";
 
 export interface RepoFiles {
@@ -31,7 +32,7 @@ export function scan(advisory: Advisory, repos: RepoFiles[], builds: CiBuild[], 
     if (!found) {
       return { repo, owner, affected: true, versions: ["unknown (unreadable lockfile)"], direct: false, fixStrategy: "none", builds: repoBuilds, exposedSecrets: exposed(repoBuilds) };
     }
-    const hits = found.filter((o) => advisory.badVersions.includes(o.version));
+    const hits = found.filter((o) => isBadVersion(advisory, o.version));
     const affected = hits.length > 0;
     return {
       repo,

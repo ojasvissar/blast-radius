@@ -5,6 +5,8 @@ import { parseOwners, setOwners } from "../agent/lib/owners";
 import { watchOnce } from "../agent/lib/watch";
 import { MemoryStore, setStore } from "../shared/state";
 import { DryRunGitHub, setGitHub } from "../tools/fixers/github";
+import { assessBuilds } from "../tools/scanner/ci";
+import { scan } from "../tools/scanner/scan";
 import { affects, fixtureMalware, githubMalware, osvMalware, type FeedAdvisory } from "../tools/watcher/feeds";
 import { compare, inOsvAffected, satisfiesRange } from "../tools/watcher/semver";
 
@@ -146,5 +148,21 @@ describe("findAdvisory", () => {
     ));
     const { advisory } = await findAdvisory("evil-pkg", "2.0.0");
     expect(advisory).toMatchObject({ id: "GHSA-9", source: "github", badVersions: ["2.0.0"] });
+  });
+  it("treats every version in a GitHub range as bad in lockfiles and CI logs", async () => {
+    const advisory = { id: "GHSA-8", ecosystem: "npm" as const, package: "@br-demo/date-utils", badVersions: ["1.4.0"], badRanges: [">= 1.4.0, < 1.4.2"], safeVersion: "", windowStart: "2026-12-01T00:00:00Z", windowEnd: "2026-12-06T00:00:00Z", summary: "", source: "github" as const };
+    const report = scan(advisory, ["payments-api", "docs-site"].map((repo) => ({ repo, lockfile: read(repo, "package-lock.json") })), [], parseOwners(readFileSync("owners.yaml", "utf8")));
+    expect(report.findings.find((f) => f.repo === "payments-api")?.versions).toEqual(["1.4.1"]);
+    const [build] = assessBuilds([{ id: "1", repo: "payments-api", startedAt: "2026-12-02T00:00:00Z", secrets: [], log: "added @br-demo/date-utils@1.4.1" }], advisory);
+    expect(build.verdict).toBe("ran_bad_version");
+  });
+  it("keeps the GitHub range on the incident advisory", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      String(url).includes("api.osv.dev")
+        ? Response.json({})
+        : Response.json([{ ghsa_id: "GHSA-8", html_url: "https://github.com/advisories/GHSA-8", summary: "Malware", published_at: "2026-12-05T10:00:00Z", vulnerabilities: [{ package: { ecosystem: "npm", name: "@br-demo/date-utils" }, vulnerable_version_range: ">= 1.4.0, < 1.4.2" }] }]),
+    ));
+    const { advisory } = await findAdvisory("@br-demo/date-utils", "1.4.0");
+    expect(advisory).toMatchObject({ badVersions: ["1.4.0"], badRanges: [">= 1.4.0, < 1.4.2"] });
   });
 });
