@@ -122,18 +122,34 @@ Each number `<n>` is unique within the incident and is shown in the text that as
 
 ## Project layout
 
+The root package is the Eve agent; `npm test` and `npm run build` run from here.
+
 ```
-agent/            the Eve agent: instructions, tools, Keiki extension, schedule, board route
-agent/lib/        incident engine, approval rules, owners.yaml loader
-tools/scanner/    lockfile parsing, CI log check, OSV lookup
-tools/watcher/    OSV + GitHub malware feeds and version-range matching
-tools/fixers/     pin PRs, GitHub client, Devin client
-tools/secrets/    GitHub Actions secret rotation
-shared/           types, config, incident storage, texting
-board/            the /board page
-demo/repos/       the five sample repos
-fixtures/         staged advisory and CI logs
-scripts/          demo, seed, reset, fake-keiki
+agent/                 the Eve agent
+  instructions.md        how it talks to the lead and owners
+  tools/                 tools the model can call
+  channels/              iMessage (Keiki) and the /board page
+  schedules/             tick (escalations, CI polling) and watch (advisory watcher)
+  lib/                   incident engine, approvals, owners.yaml, watcher, board renderer
+shared/                types, config, incident storage, texting
+tools/
+  scanner/               lockfile parsing, CI log check, OSV lookup
+  watcher/               OSV + GitHub malware feeds and version-range matching
+  fixers/                pin PRs, GitHub client, Devin client
+  secrets/               GitHub Actions secret rotation
+  risk/                  per-repo risk score
+fixtures/              staged advisory and CI builds used by the agent
+  osv-style/             the same incident as OSV-style JSON + raw CI logs
+demo/                  the five sample repos and the fake @br-demo/date-utils package
+scripts/               npm run demo / watch / seed / reset / fake-keiki
+test/                  the agent's tests (npm test)
+apps/board/            standalone Next.js board (own package.json)
+packages/
+  lockfile-parser/       standalone npm + pnpm lockfile parser (own package.json)
+  reset-org/             standalone GitHub org reset with --seed / --dry-run (own package.json)
+owners.yaml            who owns which repo and secret
 ```
+
+`apps/` and `packages/` are independent: run `npm ci && npm test` inside each one.
 
 Built with [Eve](https://eve.dev) and the [Keiki Eve extension](https://www.npmjs.com/package/@onkeiki/eve).
