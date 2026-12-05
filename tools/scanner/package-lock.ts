@@ -257,6 +257,7 @@ function resolveInstalled(entries: Map<string, Entry>, from: string, name: strin
 function trace(entries: Entry[], rootNames: Set<string> | undefined): InstalledPackage[] {
   const byPath = new Map(entries.map((item) => [item.installed.path, item]));
   const queue: Entry[] = [];
+  const deferredPeers: Array<{ parent: Entry; child: Entry }> = [];
   for (const item of entries) {
     const { installed } = item;
     const topLevel = installed.path === rootModules + installed.installName;
@@ -266,15 +267,29 @@ function trace(entries: Entry[], rootNames: Set<string> | undefined): InstalledP
       queue.push(item);
     }
   }
-  for (const item of queue) {
+  const enqueue = (parent: Entry, child: Entry) => {
+    child.installed.dependencyChain = [...parent.installed.dependencyChain!, child.installed.path];
+    queue.push(child);
+  };
+  let next = 0;
+  let nextPeer = 0;
+  while (next < queue.length || nextPeer < deferredPeers.length) {
+    if (next === queue.length) {
+      const { parent, child } = deferredPeers[nextPeer++];
+      if (!child.installed.dependencyChain) enqueue(parent, child);
+      continue;
+    }
+    const item = queue[next++];
     for (const name of item.names) {
       const child = resolveInstalled(byPath, item.sourcePath, name);
       if (!child || child.installed.dependencyChain) continue;
       const range = item.peerRanges?.get(name);
       const version = child.installed.version;
-      if (range && version && semver.valid(version) && !semver.satisfies(version, range)) continue;
-      child.installed.dependencyChain = [...item.installed.dependencyChain!, child.installed.path];
-      queue.push(child);
+      if (range && version && semver.valid(version) && !semver.satisfies(version, range)) {
+        deferredPeers.push({ parent: item, child });
+      } else {
+        enqueue(item, child);
+      }
     }
   }
   return entries.filter(({ backingTarget, installed }) => !backingTarget || installed.dependencyChain !== null)

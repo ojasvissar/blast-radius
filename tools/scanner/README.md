@@ -27,9 +27,10 @@ use `parsePackageLock` (npm JSON) or `parsePnpmLock` (pnpm YAML).
   For v1, pass `{ rootManifest: JSON.parse(packageJsonText) }` as the second
   argument to distinguish root declarations from hoisted transitives. Without it,
   v1 top-level installs have `direct: null` rather than a guess.
-- `dependencyChain` is one shortest known chain of installation paths from a
-  root dependency to the match, or `null` when the lockfile does not provide
-  enough information. A `null` version means no installed version is known
+- `dependencyChain` is one known chain of installation paths from a root
+  dependency to the match, or `null` when the lockfile does not provide
+  enough information. npm chains prefer compatible peer edges, falling back
+  to installed peers that may have been overridden. A `null` version means no installed version is known
   (for example, a v1 local link); it is not included in semver matches.
 - pnpm v9 treats each workspace importer's declared dependencies as direct and
   uses snapshots to trace transitives, keeping distinct peer contexts separate.
