@@ -827,7 +827,14 @@ export async function resetState(
       const response = await fetchImpl(config.stateResetUrl, {
         method: "POST",
         headers,
+        redirect: "manual",
       });
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get("location");
+        throw new Error(
+          `State reset endpoint ${config.stateResetUrl} redirected (${response.status}${location ? ` -> ${location}` : ""}); refusing to follow redirect`,
+        );
+      }
       if (!response.ok) {
         const body = await response.text();
         throw new Error(

@@ -411,6 +411,28 @@ describe("resetState", () => {
     );
     assert.equal(calls.length, 0);
   });
+
+  it("rejects HTTP 302 redirects from STATE_RESET_URL instead of treating login pages as success", async () => {
+    let seenRedirect: RequestRedirect | undefined;
+    const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      seenRedirect = init?.redirect;
+      return new Response(null, {
+        status: 302,
+        headers: { location: "https://board.example.com/login" },
+      });
+    }) as typeof fetch;
+
+    const config = parseArgs(
+      ["--state-reset-url", "https://board.example.com/api/reset"],
+      {},
+      "/repo",
+    );
+    await assert.rejects(
+      () => resetState(config, { fetchImpl, log: () => {} }),
+      /redirected \(302 -> https:\/\/board\.example\.com\/login\)/,
+    );
+    assert.equal(seenRedirect, "manual");
+  });
 });
 
 describe("resetDemo", () => {
