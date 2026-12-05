@@ -2,11 +2,11 @@
   "name": "legacy-billing",
   "version": "1.0.0",
   "private": true,
-  "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node ci/check.mjs"
   },
   "dependencies": {
-    "@br-demo/date-utils": "1.4.1"
+    "@br-demo/date-utils": "^1.4.0",
+    "lodash": "^4.17.21"
   }
 }
