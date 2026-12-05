@@ -6,7 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "reset": "node reset.ts",
+    "reset": "node reset-org.ts",
     "test": "node --test",
     "typecheck": "tsc"
   },

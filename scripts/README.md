@@ -1,4 +1,6 @@
-# Demo Reset Script (`scripts/reset.ts`)
+# Demo Reset Script (`scripts/reset-org.ts`)
+
+Standalone org reset with `--seed` and `--dry-run`. The root `npm run reset` runs the app's own `scripts/reset.ts`.
 
 Restores the five `blast-radius-demo` target repositories, dummy GitHub Actions secrets, and incident state in one command before every rehearsal and live demo.
 
@@ -18,15 +20,15 @@ From the repository root:
 
 ```sh
 # Preview planned actions without mutating anything (works even without GITHUB_TOKEN)
-node scripts/reset.ts --dry-run
+node scripts/reset-org.ts --dry-run
 
 # First-time setup: seed the 5 org repos from demo/repos/<repo> and tag demo-baseline
-node scripts/reset.ts --seed
+node scripts/reset-org.ts --seed
 
 # Fast one-command reset before each rehearsal / demo:
 # closes open PRs, resets main to demo-baseline, deletes fix branches,
 # restores dummy NPM_TOKEN secrets, and clears local/remote incident state
-node scripts/reset.ts
+node scripts/reset-org.ts
 ```
 
 ## Options & Environment Variables

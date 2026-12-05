@@ -21,7 +21,7 @@ import {
   resetRepoSecret,
   resetState,
   sealSecret,
-} from "./reset.ts";
+} from "./reset-org.ts";
 
 const require = createRequire(import.meta.url);
 const sodium: typeof SodiumType = require("libsodium-wrappers");
