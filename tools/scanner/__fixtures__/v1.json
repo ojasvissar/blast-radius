@@ -1,0 +1,34 @@
+{
+  "name": "legacy-demo",
+  "version": "1.0.0",
+  "lockfileVersion": 1,
+  "requires": true,
+  "dependencies": {
+    "wrapper": {
+      "version": "1.0.0",
+      "requires": {
+        "@br-demo/date-utils": "1.4.1",
+        "shared": "1.0.0"
+      },
+      "dependencies": {
+        "@br-demo/date-utils": {
+          "version": "1.4.1"
+        }
+      }
+    },
+    "@br-demo/date-utils": {
+      "version": "1.4.0"
+    },
+    "shared": {
+      "version": "1.0.0"
+    },
+    "date-alias": {
+      "version": "npm:@br-demo/date-utils@1.4.2",
+      "dev": true,
+      "optional": true
+    },
+    "local-package": {
+      "version": "file:../local-package"
+    }
+  }
+}
