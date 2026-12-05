@@ -7,6 +7,7 @@ import { logEvent, readIncident, replaceIncident, updateIncident } from "../../s
 import { advisories } from "../../fixtures/advisories";
 import { builds } from "../../fixtures/ci/builds";
 import { scan, type RepoFiles } from "../../tools/scanner/scan";
+import { githubMalwareFor } from "../../tools/watcher/feeds";
 import { assessRisk } from "../../tools/risk/score";
 import { isMalicious, queryOsv } from "../../tools/scanner/osv";
 import { pinFiles } from "../../tools/fixers/pin";
@@ -60,8 +61,15 @@ export async function findAdvisory(pkg: string, rawVersion?: string): Promise<{ 
   if (!version) return {};
   const vulns = await queryOsv(pkg, version).catch(() => []);
   const mal = vulns.filter(isMalicious);
-  if (!mal.length) return { osv: vulns.map((v) => v.id) };
   const now = new Date();
+  if (!mal.length) {
+    const gh = (await githubMalwareFor(pkg, version).catch(() => []))[0];
+    if (!gh) return { osv: vulns.map((v) => v.id) };
+    return {
+      osv: vulns.map((v) => v.id),
+      advisory: { id: gh.id, ecosystem: "npm", package: pkg, badVersions: [version], safeVersion: "", windowStart: gh.published || new Date(now.getTime() - 7 * 86400_000).toISOString(), windowEnd: now.toISOString(), summary: gh.summary, source: "github", references: [gh.url] },
+    };
+  }
   return {
     osv: mal.map((v) => v.id),
     advisory: {
@@ -78,7 +86,7 @@ export async function findAdvisory(pkg: string, rawVersion?: string): Promise<{ 
   };
 }
 
-async function loadRepos(): Promise<Array<RepoFiles & { packageJson: string | null }>> {
+export async function loadRepos(): Promise<Array<RepoFiles & { packageJson: string | null }>> {
   const names = Object.keys(loadOwners().repos);
   return Promise.all(
     names.map(async (repo) => {
@@ -223,7 +231,7 @@ export async function openIncident(principal: string, pkg: string, version?: str
   const affected = report.findings.filter((f) => f.affected);
   const frozen = affected.filter((f) => owners.repos[f.repo]?.frozen).map((f) => f.repo);
   const active = affected.filter((f) => !frozen.includes(f.repo));
-  lines.push(`${id}: ${advisory.package}@${advisory.badVersions.join(", ")} (${advisory.id}${advisory.source === "osv" ? ", OSV" : ""})`);
+  lines.push(`${id}: ${advisory.package}@${advisory.badVersions.join(", ")} (${advisory.id}${advisory.source === "osv" ? ", OSV" : advisory.source === "github" ? ", GitHub" : ""})`);
   lines.push(`Scanned ${report.scannedRepos.length} repos + CI. Affected: ${active.map((f) => `${f.repo}${f.direct ? "" : " (transitive)"}`).join(", ") || "none"}.`);
   if (frozen.length) lines.push(`Also affected, frozen: ${frozen.join(", ")}. Reply SKIP <repo> to leave it.`);
   const unverifiable = report.compromisedBuilds.filter((b) => b.verdict === "unverifiable");

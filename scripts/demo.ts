@@ -2,6 +2,7 @@
 import { handleMessage, openIncident, tick } from "../agent/lib/incident";
 import { loadOwners } from "../agent/lib/owners";
 import { replaceIncident } from "../shared/state";
+import { resetWatch, watchOnce } from "../agent/lib/watch";
 import type { Delivery } from "../shared/notify";
 
 process.env.ESCALATION_MS ??= "8000";
@@ -18,6 +19,9 @@ async function say(phone: string, text: string) {
 }
 
 await replaceIncident(null);
+await resetWatch();
+console.log("[watch] checking advisory feeds...");
+show((await watchOnce()).sent);
 const judge1 = o.repos["payments-api"].owner.phone;
 const judge2 = o.repos["auth-service"].owner.phone;
 console.log(`${o.lead.name}: date-utils 1.4.1 is compromised`);
