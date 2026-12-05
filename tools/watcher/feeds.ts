@@ -60,8 +60,8 @@ export async function osvMalware(since: Date, fetchImpl: typeof fetch = fetch, l
     );
     for (const v of batch) {
       if (!v) continue;
+      // Filtered by the index's modified time, not `published`: OSV often imports a report days after it was published.
       const published = v.published ?? v.modified ?? "";
-      if (Date.parse(published) < since.getTime()) continue;
       const packages = (v.affected ?? [])
         .filter((a) => a.package?.ecosystem === "npm" && a.package.name)
         .map((a) => ({ name: a.package!.name!, range: a.versions?.length ? a.versions.join(", ") : "all versions", versions: a.versions ?? [], osvRanges: a.ranges ?? [] }));
@@ -102,6 +102,24 @@ export async function githubMalware(since: Date, fetchImpl: typeof fetch = fetch
         .map((v) => ({ name: v.package!.name!, range: v.vulnerable_version_range || ">= 0" })),
     }))
     .filter((a) => a.packages.length);
+}
+
+/** GitHub malware advisories that cover pkg@version (used when the lead opens an incident from a GitHub alert). */
+export async function githubMalwareFor(pkg: string, version: string, fetchImpl: typeof fetch = fetch, token = process.env.GITHUB_TOKEN): Promise<FeedAdvisory[]> {
+  const url = `https://api.github.com/advisories?ecosystem=npm&type=malware&per_page=20&affects=${encodeURIComponent(`${pkg}@${version}`)}`;
+  const headers: Record<string, string> = { accept: "application/vnd.github+json", "user-agent": "blast-radius-watch", "x-github-api-version": "2022-11-28" };
+  if (token) headers.authorization = `Bearer ${token}`;
+  const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`GitHub advisories ${res.status}`);
+  return ((await res.json()) as GithubAdvisory[]).map((a) => ({
+    id: a.ghsa_id,
+    aliases: [],
+    source: "github" as const,
+    published: a.published_at,
+    summary: a.summary,
+    url: a.html_url,
+    packages: (a.vulnerabilities ?? []).filter((v) => v.package?.name === pkg).map((v) => ({ name: pkg, range: v.vulnerable_version_range || ">= 0" })),
+  })).filter((a) => a.packages.some((p) => affects(p, version)));
 }
 
 /** The staged demo advisory, served as if a feed had just published it. */
