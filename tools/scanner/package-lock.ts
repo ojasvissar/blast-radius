@@ -19,6 +19,7 @@ export interface ParseOptions {
 }
 
 interface Entry {
+  backingTarget?: boolean;
   sourcePath: string;
   names: Set<string>;
   installed: InstalledPackage;
@@ -76,12 +77,15 @@ function dependencyNames(data: Fields, at: string, fields: string[]): Set<string
   return names;
 }
 
-function installedName(location: string): string | undefined {
+function installedName(location: string, backingTarget: boolean): string | undefined {
   const parts = location.split("/");
   const modulesIndex = parts.lastIndexOf("node_modules");
   if (modulesIndex < 0) return;
   const name = parts.slice(modulesIndex + 1).join("/");
-  if (!isPackageName(name)) invalid(`invalid installed package path ${JSON.stringify(location)}`);
+  if (!isPackageName(name)) {
+    if (backingTarget) return;
+    invalid(`invalid installed package path ${JSON.stringify(location)}`);
+  }
   return name;
 }
 
@@ -164,10 +168,15 @@ function readModern(packages: Fields, root: Fields, rootNames: Set<string>): Ent
     }
     return [location, object(value, `packages[${JSON.stringify(location)}]`)];
   }));
+  const linkTargets = new Set<string>();
+  for (const data of records.values()) {
+    if (data.link === true && typeof data.resolved === "string") linkTargets.add(path.normalize(data.resolved));
+  }
   const patterns = workspacePatterns(root);
   const entries: Entry[] = [];
   for (const [location, data] of records) {
-    const installName = installedName(location);
+    const backingTarget = linkTargets.has(location);
+    const installName = installedName(location, backingTarget);
     if (!installName) continue;
 
     const at = `packages[${JSON.stringify(location)}]`;
@@ -195,6 +204,7 @@ function readModern(packages: Fields, root: Fields, rootNames: Set<string>): Ent
     const fields = workspace ? projectDependencyFields : dependencyFields;
     const names = dependencyNames(metadata, sourceAt, fields);
     const item = entry(location, sourcePath, installName, name, version, metadata, names, sourceAt);
+    item.backingTarget = backingTarget && sourcePath === location;
     if (data !== metadata) {
       if (data.dev !== undefined) item.installed.dev = flag(data.dev, `${at}.dev`);
       if (data.optional !== undefined) item.installed.optional = flag(data.optional, `${at}.optional`);
@@ -237,7 +247,8 @@ function trace(entries: Entry[], rootNames: Set<string> | undefined): InstalledP
       queue.push(child);
     }
   }
-  return entries.map(({ installed }) => installed);
+  return entries.filter(({ backingTarget, installed }) => !backingTarget || installed.dependencyChain !== null)
+    .map(({ installed }) => installed);
 }
 
 export function parsePackageLock(input: unknown, options: ParseOptions = {}): InstalledPackage[] {

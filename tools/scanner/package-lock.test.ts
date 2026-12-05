@@ -95,6 +95,31 @@ test("accepts empty projects and terminates when dependencies point to one anoth
   assert.deepEqual(packages[1].dependencyChain, ["node_modules/a", "node_modules/b"]);
 });
 
+test("v3 omits a backing package under node_modules unless it is independently reachable", () => {
+  const packages = {
+    "": { dependencies: { "linked-date": "file:node_modules/date-utils" } },
+    "node_modules/linked-date": { link: true, resolved: "node_modules/date-utils" },
+    "node_modules/date-utils": { name: dateUtils, version: "1.4.1" },
+  };
+  const inventory = () => findPackageMatches(parsePackageLock({ lockfileVersion: 3, packages }), dateUtils, "1.4.1")
+    .map(({ path }) => path);
+  assert.deepEqual(inventory(), ["node_modules/linked-date"]);
+  Object.assign(packages[""].dependencies, { "date-utils": "npm:@br-demo/date-utils@1.4.1" });
+  assert.deepEqual(inventory(), ["node_modules/linked-date", "node_modules/date-utils"]);
+});
+
+test("v3 reads backing metadata from non-install paths under node_modules", () => {
+  const packages = parsePackageLock({
+    lockfileVersion: 3,
+    packages: {
+      "": { dependencies: { "linked-date": "file:node_modules/.cache/source" } },
+      "node_modules/linked-date": { link: true, resolved: "node_modules/.cache/source" },
+      "node_modules/.cache/source": { name: dateUtils, version: "1.4.1" },
+    },
+  });
+  assert.deepEqual(findPackageMatches(packages, dateUtils, "1.4.1").map(({ path }) => path), ["node_modules/linked-date"]);
+});
+
 test("rejects malformed JSON, unsupported formats, invalid metadata and link targets", () => {
   assert.throws(() => parsePackageLock("{"), /Invalid package-lock.json: malformed JSON/);
   assert.throws(() => parsePackageLock([]), /lockfile must be an object/);
