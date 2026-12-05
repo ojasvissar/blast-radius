@@ -9,7 +9,8 @@ export interface RepoFiles {
 }
 
 export function scan(advisory: Advisory, repos: RepoFiles[], builds: CiBuild[], owners: Owners, now = new Date()): ScopeReport {
-  const buildFindings = assessBuilds(builds, advisory);
+  const usesPackage = new Set(repos.filter((r) => !r.lockfile || findPackage(parsePackageLock(r.lockfile, r.repo), advisory.package).length).map((r) => r.repo));
+  const buildFindings = assessBuilds(builds.filter((b) => usesPackage.has(b.repo)), advisory);
   const findings: RepoFinding[] = repos.map(({ repo, lockfile }) => {
     const owner = owners.repos[repo]?.owner.name ?? "unknown";
     const fixStrategy = owners.repos[repo]?.fix ?? "pin";

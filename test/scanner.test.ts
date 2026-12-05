@@ -83,3 +83,13 @@ describe("pin fixer", () => {
     expect(findPackage(parsePackageLock(pin("legacy-billing").lockfile, "x"), advisory.package)[0].version).toBe("1.4.2");
   });
 });
+
+describe("scope of unrelated advisories", () => {
+  it("ignores CI builds of repos that never depended on the package", () => {
+    const osv = { ...advisory, id: "MAL-flatmap", package: "flatmap-stream", badVersions: ["0.1.1"], safeVersion: "" };
+    const report = scan(osv, names.map(files), builds, owners);
+    expect(report.affectedRepos).toEqual([]);
+    expect(report.compromisedBuilds).toEqual([]);
+    expect(report.exposedSecrets).toEqual([]);
+  });
+});
