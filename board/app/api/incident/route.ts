@@ -8,6 +8,9 @@ export async function GET() {
   try {
     return Response.json(await readSnapshot(), { headers });
   } catch {
-    return Response.json({ error: "The incident feed is unavailable. Retrying automatically." }, { status: 503, headers });
+    return Response.json(
+      { error: "The incident feed is unavailable. Retrying automatically." },
+      { status: 503, headers },
+    );
   }
 }

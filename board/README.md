@@ -23,6 +23,7 @@ this snapshot are fictional, and it contains no fabricated PR/session links.
 ```sh
 npm test
 npm run typecheck
+npm run format:check
 npm run build
 npm start
 ```
@@ -68,7 +69,7 @@ const snapshot: Incident = {
     end: "2026-12-05T11:00:00Z",
   },
   repos: [], // name, owner (display name only), version, exposure, ci,
-             // compromisedBuilds, fix, detail; optional pr and devinUrl
+  // compromisedBuilds, fix, detail; optional pr and devinUrl
   secrets: [], // name (never value), owner, status, detail
   activity: [], // id, at (ISO timestamp), kind, text
 };
@@ -97,13 +98,13 @@ development. Upstream redirects are rejected to avoid forwarding credentials.
 
 Connect this repository to a Vercel project and set:
 
-| Setting | Value |
-| --- | --- |
-| Root Directory | `board` |
-| Framework Preset | Next.js |
-| Node.js Version | 24.x |
-| Install Command | `npm ci` |
-| Build Command | `npm run build` |
+| Setting          | Value           |
+| ---------------- | --------------- |
+| Root Directory   | `board`         |
+| Framework Preset | Next.js         |
+| Node.js Version  | 24.x            |
+| Install Command  | `npm ci`        |
+| Build Command    | `npm run build` |
 | Output Directory | Next.js default |
 
 No custom `vercel.json` or external font service is required. Each branch gets
