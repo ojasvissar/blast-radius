@@ -1,0 +1,20 @@
+2026-12-05T10:10:00Z Current runner version: '2.329.0'
+2026-12-05T10:10:01Z ##[group]Run actions/checkout@v4
+2026-12-05T10:10:02Z Syncing repository: blast-radius-demo/invoice-worker
+2026-12-05T10:10:04Z [command]/usr/bin/git log -1 --format=%H
+2026-12-05T10:10:04Z 8ac3b1078ac3b1078ac3b1078ac3b1078ac3b107
+2026-12-05T10:10:04Z ##[endgroup]
+2026-12-05T10:10:05Z ##[group]Run npm ci
+2026-12-05T10:10:05Z npm ci
+2026-12-05T10:10:05Z shell: /usr/bin/bash -e {0}
+2026-12-05T10:10:05Z env:
+2026-12-05T10:10:05Z   NPM_TOKEN: ***
+2026-12-05T10:10:05Z ##[endgroup]
+2026-12-05T10:10:19Z
+2026-12-05T10:10:19Z added 24 packages in 14s
+2026-12-05T10:10:20Z ##[group]Run npm ls @br-demo/date-utils --depth=0
+2026-12-05T10:10:20Z npm ls @br-demo/date-utils --depth=0
+2026-12-05T10:10:20Z ##[endgroup]
+2026-12-05T10:10:21Z invoice-worker@1.0.0 /home/runner/work/invoice-worker/invoice-worker
+2026-12-05T10:10:21Z └── @br-demo/date-utils@1.4.1
+2026-12-05T10:10:23Z Cleaning up orphan processes

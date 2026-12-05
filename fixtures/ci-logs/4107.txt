@@ -1,0 +1,18 @@
+2026-12-05T11:30:00Z Current runner version: '2.329.0'
+2026-12-05T11:30:01Z ##[group]Run actions/checkout@v4
+2026-12-05T11:30:02Z Syncing repository: blast-radius-demo/reporting-api
+2026-12-05T11:30:04Z [command]/usr/bin/git log -1 --format=%H
+2026-12-05T11:30:04Z f742bc98f742bc98f742bc98f742bc98f742bc98
+2026-12-05T11:30:04Z ##[endgroup]
+2026-12-05T11:30:05Z ##[group]Run npm ci
+2026-12-05T11:30:05Z npm ci
+2026-12-05T11:30:05Z shell: /usr/bin/bash -e {0}
+2026-12-05T11:30:05Z ##[endgroup]
+2026-12-05T11:30:19Z
+2026-12-05T11:30:19Z added 24 packages in 14s
+2026-12-05T11:30:20Z ##[group]Run npm ls @br-demo/date-utils --depth=0
+2026-12-05T11:30:20Z npm ls @br-demo/date-utils --depth=0
+2026-12-05T11:30:20Z ##[endgroup]
+2026-12-05T11:30:21Z reporting-api@1.0.0 /home/runner/work/reporting-api/reporting-api
+2026-12-05T11:30:21Z └── @br-demo/date-utils@1.4.2
+2026-12-05T11:30:23Z Cleaning up orphan processes

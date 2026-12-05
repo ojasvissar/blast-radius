@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": [
+      "node"
+    ],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": [
+    "agent/**/*.ts",
+    "evals/**/*.ts",
+    "shared/**/*.ts",
+    "tools/**/*.ts",
+    "fixtures/**/*.ts",
+    "scripts/**/*.ts",
+    "test/**/*.ts"
+  ],
+  "exclude": [
+    "**/*.test.ts",
+    "**/*.test.mjs",
+    "tools/scanner/any-lockfile.ts",
+    "tools/scanner/package-lock.ts",
+    "tools/scanner/pnpm-lock.ts",
+    "scripts/reset-org.ts"
+  ]
+}

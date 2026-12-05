@@ -1,0 +1,23 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@br-demo/date-utils':
+        specifier: 1.4.0
+        version: 1.4.0
+
+packages:
+
+  '@br-demo/date-utils@1.4.0':
+    resolution: {integrity: sha512-NN9jMV+LvtQAMPfWT9aOLWznkYFTdYlPhQ+jlONeqtA/bEJnEfNEW21VYLmgWaf51aRv26KtF7dY0GN+ieBAww==}
+    engines: {node: '>=24'}
+
+snapshots:
+
+  '@br-demo/date-utils@1.4.0': {}

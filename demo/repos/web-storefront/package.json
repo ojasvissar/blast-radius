@@ -1,0 +1,12 @@
+{
+  "name": "web-storefront",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node ci/check.mjs"
+  },
+  "dependencies": {
+    "@br-demo/ui-kit": "^2.3.0",
+    "lodash": "^4.17.21"
+  }
+}

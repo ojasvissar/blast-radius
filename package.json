@@ -1,0 +1,42 @@
+{
+  "name": "blast-radius",
+  "version": "0.0.0",
+  "type": "module",
+  "imports": {
+    "#*": "./agent/*",
+    "#evals/*": "./evals/*"
+  },
+  "scripts": {
+    "build": "eve build",
+    "deploy": "eve deploy",
+    "dev": "eve dev",
+    "eval": "eve eval",
+    "start": "eve start",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "demo": "tsx scripts/demo.ts",
+    "reset": "tsx scripts/reset.ts",
+    "seed": "tsx scripts/seed.ts",
+    "fake-keiki": "tsx scripts/fake-keiki.ts"
+  },
+  "dependencies": {
+    "@onkeiki/channels": "^0.1.6",
+    "@onkeiki/eve": "^0.1.7",
+    "@vercel/connect": "2.5.2",
+    "ai": "^7.0.137",
+    "eve": "^0.91.0",
+    "libsodium-wrappers": "^0.8.4",
+    "yaml": "^2.9.1",
+    "zod": "4.5.4"
+  },
+  "devDependencies": {
+    "@types/libsodium-wrappers": "^0.7.14",
+    "@types/node": "24.x",
+    "tsx": "^4.23.15",
+    "typescript": "7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": "24.x"
+  }
+}
