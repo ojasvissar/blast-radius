@@ -33,7 +33,12 @@ export function assessRisk(scope: ScopeReport, repos: RepoFiles[]): { ranking: R
   const counts = new Map<string, { repos: Set<string>; dependsOnCompromised: boolean }>();
   for (const { repo, lockfile } of repos) {
     if (!lockfile) continue;
-    const graph = parsePackageLock(lockfile, repo);
+    let graph: ReturnType<typeof parsePackageLock>;
+    try {
+      graph = parsePackageLock(lockfile, repo);
+    } catch {
+      continue;
+    }
     const parents = new Set(graph.dependents[scope.package] ?? []);
     for (const occ of graph.occurrences) {
       if (occ.name === scope.package) continue;

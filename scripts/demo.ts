@@ -30,7 +30,7 @@ console.log(`  agent: ${opened.reply.replace(/\n/g, "\n         ")}`);
 show(opened.sent);
 
 await say(judge2, "OK 1");
-await say(o.lead.phone, "skip legacy-billing");
+await say(o.lead.phone, "skip legacy-billing, it's frozen");
 await say(judge1, "OK 1");
 await say(judge2, "ROTATE 4");
 await sleep(Number(process.env.BLAST_DRY_DEVIN_DELAY_MS) + 200);

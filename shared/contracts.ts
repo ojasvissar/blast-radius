@@ -116,7 +116,8 @@ export interface SecretState {
 }
 
 export type ApprovalKind = "merge" | "rotate";
-export type ApprovalStatus = "pending" | "approved" | "executed" | "failed";
+/** held: the owner replied NO but can still approve; cancelled: no longer needed (skipped, CI failed). */
+export type ApprovalStatus = "pending" | "held" | "approved" | "executed" | "failed" | "cancelled";
 
 export interface Person {
   name: string;
@@ -135,6 +136,7 @@ export interface ApprovalRequest {
   requestedAt: Iso;
   deadline: Iso;
   escalatedAt?: Iso;
+  leadPingedAt?: Iso;
   status: ApprovalStatus;
   approvedBy?: Person;
   approvedAt?: Iso;

@@ -106,7 +106,7 @@ describe("approval refs", () => {
   it("NO <n> holds exactly the referenced item", () => {
     const inc = incident();
     expect(resolveApproval(inc, judge2.phone, parseReply("NO 1")).outcome).toBe("refused");
-    expect(inc.approvals["rotate:1"].status).toBe("failed");
+    expect(inc.approvals["rotate:1"].status).toBe("held");
   });
 
   it("asks for the right verb when the ref is a different kind", () => {
