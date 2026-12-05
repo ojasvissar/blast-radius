@@ -145,7 +145,7 @@ export class GitHubApiError extends Error {
 
 export function getRepoRoot(): string {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(here, "..");
+  return path.resolve(here, "../..");
 }
 
 function splitCsv(value: string): string[] {
