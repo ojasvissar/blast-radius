@@ -9,14 +9,16 @@ export type Reply =
   | { action: "status" }
   | { action: "unclear" };
 
-const APPROVE = /^(ok|okay|approve|approved|lgtm|merge|yes|yep|ship it)\b[\s:#-]*(\d+)?[\s.!]*$/i;
-const ROTATE = /^(rotate|rotated|approve rotate|ok rotate)\b[\s:#-]*(\d+)?[\s.!]*$/i;
-const REFUSE = /^(no|nope|reject|deny|hold|don'?t|do not)\b[\s:#-]*(\d+)?[\s.!]*$/i;
-const SKIP = /^skip\s+([a-z0-9_-]+(?:\.[a-z0-9_-]+)*)[\s.!]*$/i;
+// "OK12", "ok, 1" and "OK #1" are fine; "OK -1" is not (no "-" separator).
+const APPROVE = /^(ok|okay|approve|approved|lgtm|merge|yes|yep|ship it)(?![a-z])[\s:#,]*(\d+)?[\s.!]*$/i;
+const ROTATE = /^(rotate|rotated|approve rotate|ok rotate)(?![a-z])[\s:#,]*(\d+)?[\s.!]*$/i;
+const REFUSE = /^(no|nope|reject|deny|hold|don'?t|do not)(?![a-z])[\s:#,]*(\d+)?[\s.!]*$/i;
+// "skip legacy-billing, it's frozen": a reason after a comma/colon/dash or "because" is allowed.
+const SKIP = /^skip\s+([a-z0-9_-]+(?:\.[a-z0-9_-]+)*?)(?:[\s.!]*$|\s*[,;:]\s.*$|\s+(?:-|because|since|as|it'?s)\s.*$)/i;
 
 /** Strict parser: anything it can't map to exactly one action is "unclear". */
 export function parseReply(raw: string): Reply {
-  const text = raw.trim().replace(/\s+/g, " ");
+  const text = raw.trim().replace(/\s+/g, " ").replace(/[\u2018\u2019\u02bc]/g, "'");
   if (/^close[\s.!]*$/i.test(text)) return { action: "close" };
   if (/^status\??$/i.test(text)) return { action: "status" };
   let m = text.match(ROTATE);
@@ -28,6 +30,11 @@ export function parseReply(raw: string): Reply {
   m = text.match(SKIP);
   if (m) return { action: "skip", repo: m[1].toLowerCase() };
   return { action: "unclear" };
+}
+
+/** Pending, or held by its owner (who may still change their mind). */
+export function open(a: ApprovalRequest) {
+  return a.status === "pending" || a.status === "held";
 }
 
 export function approvalKey(kind: ApprovalRequest["kind"], ref: number) {
@@ -45,12 +52,12 @@ export function resolveApproval(incident: Incident, senderRaw: string, reply: Re
   const phone = normalizePhone(senderRaw);
   const approvals = Object.values(incident.approvals);
   if (reply.action !== "approve" && reply.action !== "refuse") {
-    return { outcome: "unclear", message: "Reply OK <PR#> to approve a fix, ROTATE <#> to approve a secret rotation, or NO <#> to hold it." };
+    return { outcome: "unclear", message: "Reply OK <#> to approve a fix, ROTATE <#> to approve a secret rotation, or NO <#> to hold it." };
   }
 
   let candidates: ApprovalRequest[];
   if (reply.ref === undefined) {
-    candidates = approvals.filter((a) => a.status === "pending" && a.approvers.includes(phone) && (reply.action === "refuse" || reply.kind === "any" || reply.kind === a.kind));
+    candidates = approvals.filter((a) => open(a) && a.approvers.includes(phone) && (reply.action === "refuse" || reply.kind === "any" || reply.kind === a.kind));
     if (candidates.length === 0) return { outcome: "not_found", message: "You have no pending approvals in this incident." };
     if (candidates.length > 1) {
       const list = candidates.map((a) => (a.kind === "merge" ? `OK ${a.ref} (${a.target})` : `ROTATE ${a.ref} (${a.target})`)).join(", ");
@@ -58,7 +65,11 @@ export function resolveApproval(incident: Incident, senderRaw: string, reply: Re
     }
   } else {
     candidates = approvals.filter((a) => a.ref === reply.ref);
-    if (candidates.length === 0) return { outcome: "not_found", message: `No pending approval #${reply.ref} in this incident.` };
+    if (candidates.length === 0) {
+      const byPr = approvals.find((a) => a.kind === "merge" && a.prNumber === reply.ref && open(a) && a.approvers.includes(phone));
+      const hint = byPr ? ` #${reply.ref} is the ${byPr.target} PR number; reply OK ${byPr.ref} to approve it.` : "";
+      return { outcome: "not_found", message: `No pending approval #${reply.ref} in this incident.${hint}` };
+    }
     const a = candidates[0];
     if (reply.action === "approve" && reply.kind !== "any" && reply.kind !== a.kind) {
       return { outcome: "unclear", approval: a, message: `#${a.ref} is ${a.kind === "merge" ? `the ${a.target} fix; reply OK ${a.ref}` : `the ${a.target} rotation; reply ROTATE ${a.ref}`}.` };
@@ -66,7 +77,7 @@ export function resolveApproval(incident: Incident, senderRaw: string, reply: Re
   }
 
   const approval = candidates[0];
-  if (approval.status !== "pending") return { outcome: "already_done", approval, message: `#${approval.ref} (${approval.target}) is already ${approval.status}.` };
+  if (!open(approval) || (approval.status === "held" && reply.action === "refuse")) return { outcome: "already_done", approval, message: `#${approval.ref} (${approval.target}) is already ${approval.status}${approval.result ? ` (${approval.result})` : ""}.` };
   if (!approval.approvers.includes(phone)) {
     const who = approval.escalatedAt && approval.backup ? `${approval.owner.name} or ${approval.backup.name}` : approval.owner.name;
     return {
@@ -76,20 +87,30 @@ export function resolveApproval(incident: Incident, senderRaw: string, reply: Re
     };
   }
   if (reply.action === "refuse") {
-    approval.status = "failed";
+    approval.status = "held";
     approval.result = `held by ${sender?.name ?? "an unlisted number"}`;
     return { outcome: "refused", approval };
   }
   approval.status = "approved";
+  approval.result = undefined;
   approval.approvedBy = sender ?? { name: "an unlisted number", phone };
   approval.approvedAt = now.toISOString();
   return { outcome: "accepted", approval };
 }
 
-/** Moves silent approvals to the backup contact. Returns messages to send. */
+/**
+ * Moves silent approvals to the backup contact. If the backup is silent for another escalation window too,
+ * re-pings the lead (once per window) so nothing stalls unseen. Returns messages to send.
+ */
 export function escalateOverdue(incident: Incident, leadName: string, now = new Date()): Outbox[] {
   const out: Outbox[] = [];
+  const stalled: ApprovalRequest[] = [];
   for (const a of Object.values(incident.approvals)) {
+    if (a.status === "pending" && a.escalatedAt) {
+      const wait = Math.max(0, Date.parse(a.deadline) - Date.parse(a.requestedAt));
+      if (now.getTime() - Date.parse(a.leadPingedAt ?? a.escalatedAt) >= wait) stalled.push(a);
+      continue;
+    }
     if (a.status !== "pending" || a.escalatedAt || Date.parse(a.deadline) > now.getTime() || !a.backup) continue;
     a.escalatedAt = now.toISOString();
     if (!a.approvers.includes(a.backup.phone)) a.approvers.push(a.backup.phone);
@@ -105,6 +126,11 @@ export function escalateOverdue(incident: Incident, leadName: string, now = new 
       reason: `escalation-notice:${a.kind}:${a.ref}`,
       text: `${a.owner.name} silent on #${a.ref} (${a.target}). Escalated to backup ${a.backup.name}.`,
     });
+  }
+  if (stalled.length) {
+    for (const a of stalled) a.leadPingedAt = now.toISOString();
+    const list = stalled.map((a) => `#${a.ref} ${a.target} (${a.owner.name}${a.backup ? `/${a.backup.name}` : ""})`).join(", ");
+    out.push({ to: incident.lead, reason: "lead-reping", text: `${incident.id}: still no answer from owner or backup on ${list}. Chase them, or reply SKIP <repo>.` });
   }
   void leadName;
   return out;
