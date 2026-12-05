@@ -11,13 +11,13 @@ export type Reply =
 
 const APPROVE = /^(ok|okay|approve|approved|lgtm|merge|yes|yep|ship it)\b[\s:#-]*(\d+)?[\s.!]*$/i;
 const ROTATE = /^(rotate|rotated|approve rotate|ok rotate)\b[\s:#-]*(\d+)?[\s.!]*$/i;
-const REFUSE = /^(no|nope|reject|deny|hold|don'?t|do not)\b[\s:#-]*(\d+)?/i;
-const SKIP = /^skip\s+([a-z0-9._-]+)/i;
+const REFUSE = /^(no|nope|reject|deny|hold|don'?t|do not)\b[\s:#-]*(\d+)?[\s.!]*$/i;
+const SKIP = /^skip\s+([a-z0-9_-]+(?:\.[a-z0-9_-]+)*)[\s.!]*$/i;
 
 /** Strict parser: anything it can't map to exactly one action is "unclear". */
 export function parseReply(raw: string): Reply {
   const text = raw.trim().replace(/\s+/g, " ");
-  if (/^close\b/i.test(text)) return { action: "close" };
+  if (/^close[\s.!]*$/i.test(text)) return { action: "close" };
   if (/^status\??$/i.test(text)) return { action: "status" };
   let m = text.match(ROTATE);
   if (m) return { action: "approve", kind: "rotate", ref: m[2] ? Number(m[2]) : undefined };

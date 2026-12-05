@@ -42,7 +42,7 @@ describe("parseReply", () => {
     ["CLOSE", { action: "close" }],
     ["status?", { action: "status" }],
   ])("%s", (text, expected) => expect(parseReply(text)).toEqual(expected));
-  it.each(["maybe?", "ok but only after lunch 12", "sure why not", "👍"])("unclear: %s", (text) =>
+  it.each(["maybe?", "ok but only after lunch 12", "sure why not", "👍", "Close after CI passes", "no problem", "skip legacy-billing once CI is green"])("unclear: %s", (text) =>
     expect(parseReply(text).action).toBe("unclear"));
 });
 
