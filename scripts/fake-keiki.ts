@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 
 const PORT = Number(process.env.FAKE_KEIKI_PORT || 4100);
 const BASE = `http://localhost:${PORT}`;
-const DISPATCH = process.env.KEIKI_DISPATCH_URL || "http://localhost:3000/keiki/v1/dispatch";
+const DISPATCH = process.env.KEIKI_DISPATCH_URL || "http://127.0.0.1:2000/keiki/v1/dispatch";
 const SECRET = process.env.KEIKI_SIGNING_SECRET || "dev";
 const AGENT = process.env.KEIKI_AGENT_ID || "agent-local";
 const turns = new Map<string, string>();
@@ -77,4 +77,4 @@ createServer(async (req, res) => {
   }
   if (url.pathname.startsWith("/api/v1/harness/mcp")) return json(200, { jsonrpc: "2.0", id: body.id ?? null, result: { tools: [] } });
   json(404, { error: "not_found" });
-}).listen(PORT, () => log(`fake Keiki on ${BASE}, dispatching to ${DISPATCH}`));
+}).listen(PORT, "127.0.0.1", () => log(`fake Keiki on ${BASE}, dispatching to ${DISPATCH}`));
