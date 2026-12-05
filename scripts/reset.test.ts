@@ -299,6 +299,38 @@ describe("resetRepo", () => {
       await rm(tmpRoot, { recursive: true, force: true });
     }
   });
+
+  it("throws when branch deletion is rejected by a ruleset with HTTP 422", async () => {
+    const { fetchImpl } = createMockFetch((call) => {
+      const p = new URL(call.url).pathname + new URL(call.url).search;
+      if (call.method === "GET" && p === "/repos/blast-radius-demo/payments-api") {
+        return jsonResponse({ default_branch: "main" });
+      }
+      if (call.method === "GET" && p.includes("/pulls?")) {
+        return jsonResponse([]);
+      }
+      if (call.method === "GET" && p.endsWith("/git/ref/heads/main")) {
+        return jsonResponse({ ref: "refs/heads/main", object: { sha: "base000", type: "commit" } });
+      }
+      if (call.method === "GET" && p.endsWith("/git/ref/tags/demo-baseline")) {
+        return jsonResponse({ ref: "refs/tags/demo-baseline", object: { sha: "base000", type: "commit" } });
+      }
+      if (call.method === "GET" && p.includes("/branches?")) {
+        return jsonResponse([{ name: "main" }, { name: "protected-branch" }]);
+      }
+      if (call.method === "DELETE" && p.endsWith("/git/refs/heads/protected-branch")) {
+        return jsonResponse({ message: "Repository rule violations found: Cannot delete branch" }, 422);
+      }
+      throw new Error(`Unexpected request: ${call.method} ${p}`);
+    });
+
+    const gh = createGitHubClient("tok", "https://api.github.com", fetchImpl);
+    const config = parseArgs(["--repos", "payments-api"], { GITHUB_TOKEN: "tok" }, "/repo");
+    await assert.rejects(
+      () => resetRepo(gh, config, "payments-api", () => {}),
+      /Repository rule violations/,
+    );
+  });
 });
 
 describe("resetRepoSecret", () => {

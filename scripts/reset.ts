@@ -717,7 +717,12 @@ export async function resetRepo(
         );
         deletedBranches.push(branchName);
       } catch (err) {
-        if (err instanceof GitHubApiError && (err.status === 404 || err.status === 422)) {
+        if (
+          err instanceof GitHubApiError &&
+          (err.status === 404 ||
+            (err.status === 422 &&
+              err.message.toLowerCase().includes("reference does not exist")))
+        ) {
           // Branch was already deleted (e.g., auto-deleted when PR closed).
           continue;
         }
