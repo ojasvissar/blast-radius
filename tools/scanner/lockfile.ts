@@ -8,12 +8,21 @@ export { findPackageMatches, parsePackageLock } from "./package-lock.ts";
 export type { InstalledPackage, ParseOptions } from "./package-lock.ts";
 export { parsePnpmLock } from "./pnpm-lock.ts";
 
+async function isFile(filename: string): Promise<boolean> {
+  try {
+    return (await stat(filename)).isFile();
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
+    throw error;
+  }
+}
+
 export async function parseLockfile(location: string, options?: ParseOptions): Promise<InstalledPackage[]> {
   let filename = location;
   if ((await stat(location)).isDirectory()) {
     const files = await Promise.all(["package-lock.json", "pnpm-lock.yaml"].map(async (name) => {
       const candidate = join(location, name);
-      return (await stat(candidate, { throwIfNoEntry: false }))?.isFile() ? candidate : undefined;
+      return await isFile(candidate) ? candidate : undefined;
     }));
     const found = files.filter((file) => file !== undefined);
     if (found.length !== 1) {
