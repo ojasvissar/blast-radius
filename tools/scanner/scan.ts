@@ -8,8 +8,17 @@ export interface RepoFiles {
   lockfile: string | null;
 }
 
+/** Parses a lockfile; an unreadable one is reported, not allowed to crash the scan. */
+function occurrences(lockfile: string, repo: string, pkg: string) {
+  try {
+    return findPackage(parsePackageLock(lockfile, repo), pkg);
+  } catch {
+    return undefined;
+  }
+}
+
 export function scan(advisory: Advisory, repos: RepoFiles[], builds: CiBuild[], owners: Owners, now = new Date()): ScopeReport {
-  const usesPackage = new Set(repos.filter((r) => !r.lockfile || findPackage(parsePackageLock(r.lockfile, r.repo), advisory.package).length).map((r) => r.repo));
+  const usesPackage = new Set(repos.filter((r) => !r.lockfile || occurrences(r.lockfile, r.repo, advisory.package)?.length !== 0).map((r) => r.repo));
   const buildFindings = assessBuilds(builds.filter((b) => usesPackage.has(b.repo)), advisory);
   const findings: RepoFinding[] = repos.map(({ repo, lockfile }) => {
     const owner = owners.repos[repo]?.owner.name ?? "unknown";
@@ -18,7 +27,11 @@ export function scan(advisory: Advisory, repos: RepoFiles[], builds: CiBuild[], 
     if (!lockfile) {
       return { repo, owner, affected: true, versions: ["unknown (no lockfile)"], direct: false, fixStrategy: "none", builds: repoBuilds, exposedSecrets: exposed(repoBuilds) };
     }
-    const hits = findPackage(parsePackageLock(lockfile, repo), advisory.package).filter((o) => advisory.badVersions.includes(o.version));
+    const found = occurrences(lockfile, repo, advisory.package);
+    if (!found) {
+      return { repo, owner, affected: true, versions: ["unknown (unreadable lockfile)"], direct: false, fixStrategy: "none", builds: repoBuilds, exposedSecrets: exposed(repoBuilds) };
+    }
+    const hits = found.filter((o) => advisory.badVersions.includes(o.version));
     const affected = hits.length > 0;
     return {
       repo,

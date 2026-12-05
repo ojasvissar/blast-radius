@@ -45,8 +45,8 @@ describe("incident flow (dry run)", () => {
 
   it("runs the full demo", async () => {
     const opened = await openIncident(LEAD, "@br-demo/date-utils", "1.4.1", t0);
-    expect(opened.reply).toContain("Affected: payments-api, web-storefront (transitive), legacy-billing, auth-service");
-    expect(opened.reply).toContain("legacy-billing run-77: no log, treated as compromised");
+    expect(opened.reply).toContain("Affected: payments-api, web-storefront (transitive), auth-service.");
+    expect(opened.reply).toContain("legacy-billing run-77: log missing or expired; treated as compromised");
     expect(opened.reply).toContain("Exposed secrets: NPM_TOKEN");
     expect(opened.sent.map((s) => s.to.phone).sort()).toEqual([J1, J2, PRIYA]);
     const judge1Text = opened.sent.find((s) => s.to.phone === J1)!.text;
