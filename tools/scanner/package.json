@@ -1,0 +1,22 @@
+{
+  "name": "@blast-radius/scanner",
+  "private": true,
+  "type": "module",
+  "exports": "./lockfile.ts",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "semver": "^7.7.3",
+    "yaml": "^2.8.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/semver": "^7.7.1",
+    "typescript": "~5.9.3"
+  }
+}
