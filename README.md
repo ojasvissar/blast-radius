@@ -1,67 +1,122 @@
 # Blast Radius
 
-An iMessage incident-response agent for npm supply-chain compromises. The lead texts the agent a compromised package; it scans the repos and CI history, opens fix PRs (direct pin PRs, or a Devin session for the hard repo), texts every repo and secret owner in parallel, takes approvals by text, checks each approver against `owners.yaml`, escalates silent owners to a backup, and texts the lead a summary. A browser board shows the incident live.
+**A text-message incident responder for compromised npm packages.**
 
-Built on [Eve](https://eve.dev) (agent runtime on Vercel) with the [Keiki](https://onkeiki.com) Eve extension for iMessage.
+When a package you depend on is hijacked, you have to find every repo and CI build that pulled it in, open fixes, and get the right people to approve merges and rotate leaked secrets. That usually takes days. With Blast Radius you text one message and the agent handles the coordination over iMessage:
 
-## Demo flow
+1. **You text it:** `date-utils 1.4.1 is compromised`
+2. **It finds the damage:** it scans each repo's `package-lock.json`, the CI builds from the attack window, and the secrets those builds could read.
+3. **It opens fixes:** a pin PR for each simple repo, and a [Devin](https://devin.ai) session for any repo that also needs code changes.
+4. **It texts each owner** at the same time: *"Reply OK 1 to merge"*, *"Reply ROTATE 4 to rotate NPM_TOKEN"*.
+5. **Only the real owner can approve.** The sender's phone number must match `owners.yaml`; approvals from anyone else are refused.
+6. **Silent owners get escalated.** After 3 minutes the backup contact is texted.
+7. **You stay in charge:** text `STATUS`, `SKIP <repo>` or `CLOSE` at any time. `CLOSE` gets you the final summary.
 
-| Step | Who | Text |
-| --- | --- | --- |
-| 1 | Lead | `date-utils 1.4.1 is compromised` -> scope: 4/5 repos, 4 CI builds (1 with no log, treated as compromised), NPM_TOKEN exposed |
-| 2 | Agent | Opens pin PRs (payments-api, web-storefront via npm override, legacy-billing), starts Devin on auth-service, texts owners |
-| 3 | Judge 2 | `OK 12` -> rejected: not the owner of payments-api |
-| 4 | Lead | `skip legacy-billing` (frozen repo) |
-| 5 | Judge 1 | `OK 12` -> merged once CI is green |
-| 6 | Judge 2 | `ROTATE 1` -> dummy NPM_TOKEN rotated in all four repos |
-| 7 | Agent | Devin PR arrives for auth-service -> Judge 2 `OK 15` |
-| 8 | Judge 1 | silent on #13 -> after 3 min the backup is texted and can approve |
-| 9 | Lead | `CLOSE` -> final summary |
+A live web board at `/board` shows the same progress.
 
-Failure paths: wrong sender, unclear reply ("maybe"), silent owner, missing CI log, Devin failure/timeout (falls back to a pin PR, marks the repo `needs human`), fix PR CI failure (not merged, stays not fixed, owner texted).
+---
 
-**Real:** iMessage via Keiki, the Eve agent loop, GitHub repos/PRs/merges, the Devin session, the OSV lookup (`check_osv`, e.g. `flatmap-stream@0.1.1`), the GitHub Actions secret API call.
-**Staged:** `@br-demo/date-utils` 1.4.1 (harmless, ours) and its advisory (`fixtures/advisories.ts`), CI build logs (`fixtures/ci/builds.ts`).
+## Try it in 2 minutes (no accounts needed)
 
-## Layout
-
-| Path | What |
-| --- | --- |
-| `agent/` | Eve agent: `instructions.md`, `tools/*` (one file per tool), `extensions/keiki.ts`, `schedules/tick.ts`, `channels/board.ts` |
-| `agent/lib/incident.ts` | Incident engine: open, handle message, tick (CI / Devin / escalation), summary |
-| `agent/lib/approvals.ts`, `agent/lib/owners.ts` | Reply parser, sender check against `owners.yaml`, escalation |
-| `tools/scanner/` | npm lockfile parsing (v1-v3), CI window check, OSV lookup, scope report |
-| `tools/risk/` | Risk ranking and next likely targets |
-| `tools/fixers/` | Pin edits, GitHub PR/merge client, Devin API client (each with a dry-run twin) |
-| `tools/secrets/` | Dummy Actions secret rotation (libsodium sealed box) |
-| `shared/` | Contracts, config, incident store (file locally, Upstash/Vercel KV on Vercel), texting |
-| `demo/repos/` | The five demo repos (seeded into the demo org) |
-| `board/` | Incident board page |
-| `scripts/` | `demo`, `reset`, `seed`, `fake-keiki` |
-
-## Run locally
-
-Requires Node 24.
+You need **Node.js 24+**.
 
 ```sh
+git clone https://github.com/ojasvissar/blast-radius && cd blast-radius
 npm install
-npm test            # lockfile, approvals and full incident-flow tests
-npm run demo        # replays the whole demo in dry run, printing every text
-npx eve dev --no-ui # agent + board at http://localhost:3000/board
+npm run demo
 ```
 
-Without `GITHUB_TOKEN`, `DEVIN_API_KEY` and `KEIKI_API_KEY` everything runs in dry run: PRs and CI are simulated from `demo/repos`, Devin is simulated (`BLAST_DRY_DEVIN=fail|slow` to exercise fallbacks), and outbound texts go to `.data/outbox.jsonl`.
+`npm run demo` plays a full incident in your terminal. You'll see every text the agent sends, including a wrong-person approval being refused, a skipped repo, a secret rotation, a Devin fix, and a silent owner escalated to the backup.
 
-To drive the real agent loop without Keiki, set `AI_GATEWAY_API_KEY` and `KEIKI_SIGNING_SECRET=dev`, start `eve dev`, then `npm run fake-keiki` and send texts as any number:
+Without credentials nothing leaves your machine: PRs, CI and Devin are simulated from the sample repos in `demo/repos/`, and outgoing texts are written to `.data/outbox.jsonl`.
+
+Other local commands:
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Runs the test suite |
+| `npx eve dev` | Starts the agent locally. The board is at http://localhost:2000/board |
+| `npm run fake-keiki` | A local stand-in for iMessage, so you can text the running agent from `curl` (needs a model key, see below) |
+| `npm run reset` | Clears the current incident before another run |
+
+---
+
+## Run it for real
+
+### 1. Get the accounts
+
+| What | Why | Env vars |
+| --- | --- | --- |
+| [Vercel AI Gateway](https://vercel.com/ai-gateway) key | The model behind the agent | `AI_GATEWAY_API_KEY` |
+| [Keiki](https://onkeiki.com) agent | iMessage delivery | `KEIKI_API_KEY`, `KEIKI_AGENT_ID`, `KEIKI_SIGNING_SECRET` (optional) |
+| GitHub token + an org for the demo repos | Opening, checking and merging PRs, and rotating Actions secrets | `GITHUB_TOKEN`, `DEMO_GITHUB_ORG` |
+| Devin API key (service user) | The hard-repo fix | `DEVIN_API_KEY`, `DEVIN_ORG_ID` |
+| Upstash / Vercel KV | Shared incident state once deployed (required on Vercel) | `KV_REST_API_URL`, `KV_REST_API_TOKEN` |
+
+Copy `.env.example` to `.env` and fill these in. Any service you leave blank stays simulated.
+
+### 2. Say who owns what
+
+Edit `owners.yaml`, or copy it to `owners.local.yaml`, which git ignores, so real phone numbers stay out of the repo. It lists:
+
+- the incident lead and a backup
+- an owner and fix strategy for each repo (`pin` or `devin`, plus `frozen: true` for repos the lead may skip)
+- an owner for each secret
+
+### 3. Create the demo repos and deploy
 
 ```sh
-curl -XPOST localhost:4100/say -d '{"from":"+15550000001","text":"date-utils 1.4.1 is compromised"}'
+npm run seed      # creates the 5 demo repos in DEMO_GITHUB_ORG with a dummy NPM_TOKEN
+npx eve link      # connect a Vercel project
+npx eve deploy
 ```
 
-## Live setup
+In Keiki, set the agent's dispatch URL to `https://<your-app>/keiki/v1/dispatch`. Everyone in `owners.yaml` should text the agent's number once first, because Keiki only starts a conversation with someone who has messaged that number before. If a text can't be delivered, the lead is told.
 
-1. Copy `.env.example` to `.env` and fill it in. Put real phone numbers in `owners.local.yaml` (gitignored) or `OWNERS_YAML`.
-2. `npm run seed` creates the five repos in `DEMO_GITHUB_ORG` with a dummy `NPM_TOKEN`.
-3. `npx eve link` and `npx eve deploy`, then set the Keiki agent's push `dispatchUrl` to `https://<app>/keiki/v1/dispatch`.
-4. Everyone texts the agent's line once (Keiki lines need the contact to message first).
-5. `npm run reset` before each rehearsal.
+Run `npm run reset` before each rehearsal. It closes the fix PRs and restores the demo repos.
+
+---
+
+## Text commands
+
+| Who | Text | Effect |
+| --- | --- | --- |
+| Lead | anything naming the package, e.g. `lodash-x 2.1.0 is compromised` | Opens the incident |
+| Owner | `OK <n>` | Approves merging fix *n*. It merges once CI is green |
+| Owner | `ROTATE <n>` | Approves rotating secret *n* |
+| Owner | `NO <n>` | Holds item *n* |
+| Lead | `STATUS` | Shows the current summary |
+| Lead | `SKIP <repo>` | Leaves a repo alone (e.g. a frozen one) |
+| Lead | `CLOSE` | Closes the incident and sends the final summary |
+
+Each number `<n>` is unique within the incident and is shown in the text that asks for it. Replies the agent can't map to exactly one action, such as "maybe later" or "close after CI passes", are treated as unclear, and the agent asks again.
+
+## Safety rules
+
+- Approvals are checked against the sender's phone number from the channel, never against names in the message text.
+- A fix merges only after its owner approves **and** CI passes on that exact commit. A PR whose CI fails stays open and is reported as not fixed.
+- Secrets are rotated only after their owner approves. Secret values are never logged or texted.
+- A CI build with a missing log is treated as compromised.
+- If Devin fails or takes too long, the agent opens a pin-only PR and marks the repo "needs human".
+
+## Real vs. staged in the demo
+
+- **Real:** iMessage delivery, the agent, GitHub PRs and merges, the Devin session, the [OSV](https://osv.dev) malware lookup, the GitHub Actions secret update.
+- **Staged:** the "compromised" package `@br-demo/date-utils@1.4.1` (harmless), its advisory, and the CI build logs (`fixtures/`).
+
+## Project layout
+
+```
+agent/            the Eve agent: instructions, tools, Keiki extension, schedule, board route
+agent/lib/        incident engine, approval rules, owners.yaml loader
+tools/scanner/    lockfile parsing, CI log check, OSV lookup
+tools/fixers/     pin PRs, GitHub client, Devin client
+tools/secrets/    GitHub Actions secret rotation
+shared/           types, config, incident storage, texting
+board/            the /board page
+demo/repos/       the five sample repos
+fixtures/         staged advisory and CI logs
+scripts/          demo, seed, reset, fake-keiki
+```
+
+Built with [Eve](https://eve.dev) and the [Keiki Eve extension](https://www.npmjs.com/package/@onkeiki/eve).
