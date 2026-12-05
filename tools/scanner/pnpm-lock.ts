@@ -81,6 +81,11 @@ export function parsePnpmLock(input: string): InstalledPackage[] {
   for (const id of ids) {
     const pkg = identity(id);
     if (!pkg) invalid(`invalid package key ${JSON.stringify(id)}`);
+    if (pkg.version === null) {
+      const metadataId = Object.hasOwn(metadata, id) ? id : baseId(id);
+      const { version } = object(metadata[metadataId], `packages[${JSON.stringify(metadataId)}]`, true);
+      if (typeof version === "string" && semver.valid(version)) pkg.version = version;
+    }
     packages.set(id, pkg);
     if (Object.hasOwn(snapshots, id)) {
       const at = `snapshots[${JSON.stringify(id)}]`;

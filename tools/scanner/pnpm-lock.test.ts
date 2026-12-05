@@ -72,6 +72,33 @@ snapshots:
   assert.deepEqual(shared.dependencyChain, ["node_modules/a", shared.path]);
 });
 
+test("pnpm v9 matches git and tarball snapshots using the package metadata version", () => {
+  const packages = parsePnpmLock(`
+lockfileVersion: '9.0'
+importers:
+  .:
+    dependencies:
+      wrapper: { version: '1.0.0' }
+      git-package: { version: 'git+https://example.invalid/git-package.git#cafef00d' }
+packages:
+  git-package@git+https://example.invalid/git-package.git#cafef00d:
+    version: '1.4.1'
+  tar-package@https://example.invalid/tar-package.tgz:
+    version: '1.4.2'
+snapshots:
+  wrapper@1.0.0:
+    dependencies:
+      tar-package: 'https://example.invalid/tar-package.tgz(peer@2.0.0)'
+  git-package@git+https://example.invalid/git-package.git#cafef00d: {}
+  tar-package@https://example.invalid/tar-package.tgz(peer@2.0.0): {}
+`);
+  assert.deepEqual(findPackageMatches(packages, "git-package", "1.4.1").map(({ path }) => path),
+    ["node_modules/git-package"]);
+  const matches = findPackageMatches(packages, "tar-package", "1.4.2");
+  assert.equal(matches.length, 1);
+  assert.deepEqual(matches[0].dependencyChain, ["node_modules/wrapper", matches[0].path]);
+});
+
 test("pnpm parser reports malformed YAML, versions, and references", () => {
   assert.throws(() => parsePnpmLock("lockfileVersion: ["), /Invalid pnpm-lock.yaml: malformed YAML/);
   assert.throws(() => parsePnpmLock("lockfileVersion: 8"), /lockfileVersion must be 9.0/);
