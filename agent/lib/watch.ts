@@ -64,7 +64,7 @@ export async function watchOnce(now = new Date(), feeds: Record<string, Feed> = 
   const batch: FeedAdvisory[] = [...(saved?.retry ?? [])];
   for (const [name, feed] of Object.entries(feeds)) {
     try {
-      batch.push(...(await feed(new Date(Date.parse(cursors[name] ?? start) - OVERLAP_MS))));
+      for (const a of await feed(new Date(Date.parse(cursors[name] ?? start) - OVERLAP_MS))) batch.push(a);
       cursors[name] = now.toISOString();
     } catch (error) {
       errors.push(`${name}: ${String(error instanceof Error ? error.message : error).slice(0, 160)}`);
