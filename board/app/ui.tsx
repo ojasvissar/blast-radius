@@ -586,7 +586,8 @@ export function IncidentBoard() {
                 <div className="panel-heading">
                   <h2>Activity</h2>
                   <span className="activity-count">
-                    {incident.activity.length} events
+                    {incident.activity.length}{" "}
+                    {incident.activity.length === 1 ? "event" : "events"}
                   </span>
                 </div>
                 <p className="activity-subtitle">
