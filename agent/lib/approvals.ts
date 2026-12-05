@@ -14,7 +14,7 @@ const APPROVE = /^(ok|okay|approve|approved|lgtm|merge|yes|yep|ship it)(?![a-z])
 const ROTATE = /^(rotate|rotated|approve rotate|ok rotate)(?![a-z])[\s:#,]*(\d+)?[\s.!]*$/i;
 const REFUSE = /^(no|nope|reject|deny|hold|don'?t|do not)(?![a-z])[\s:#,]*(\d+)?[\s.!]*$/i;
 // "skip legacy-billing, it's frozen": a reason after a comma/colon/dash or "because" is allowed.
-const CONDITIONAL = /\b(if|unless|when|until|once|after|only|but|later|maybe)\b/i;
+const CONDITIONAL = /\b(if|unless|until|maybe|later|not yet)\b/i;
 const SKIP = /^skip\s+([a-z0-9_-]+(?:\.[a-z0-9_-]+)*?)(?:[\s.!]*$|\s*[,;:]\s.*$|\s+(?:-|because|since|as|it'?s)\s.*$)/i;
 
 /** Strict parser: anything it can't map to exactly one action is "unclear". */
