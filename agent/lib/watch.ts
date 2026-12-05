@@ -12,10 +12,14 @@ const OVERLAP_MS = 60 * 60_000;
 const MAX_ALERTED = 500;
 
 export interface WatchState {
-  /** Feeds are read from this time (minus an overlap for publishing lag). */
-  since: string;
+  /** Per feed: read from this time (minus an overlap for publishing lag). Only advances when the feed was read. */
+  cursors: Record<string, string>;
   /** Advisory ids (and aliases) already texted to the lead. */
   alerted: string[];
+  /** Matching advisories whose text failed; retried next pass. */
+  retry: FeedAdvisory[];
+  /** Where a feed that has never been read successfully starts. */
+  since?: string;
 }
 
 export interface WatchHit {
@@ -51,15 +55,17 @@ export function resetWatch() {
  */
 export async function watchOnce(now = new Date(), feeds: Record<string, Feed> = feedsFromEnv()): Promise<WatchResult> {
   const s = store();
-  const state = (await s.getJson<WatchState>(KEY)) ?? { since: new Date(now.getTime() - lookbackMs()).toISOString(), alerted: [] };
-  const since = new Date(Date.parse(state.since) - OVERLAP_MS);
-  const alerted = new Set(state.alerted);
+  const saved = await s.getJson<WatchState>(KEY);
+  const start = saved?.since ?? new Date(now.getTime() - lookbackMs()).toISOString();
+  const cursors = { ...(saved?.cursors ?? {}) };
+  const alerted = new Set(saved?.alerted ?? []);
   const errors: string[] = [];
 
-  const batch: FeedAdvisory[] = [];
+  const batch: FeedAdvisory[] = [...(saved?.retry ?? [])];
   for (const [name, feed] of Object.entries(feeds)) {
     try {
-      batch.push(...(await feed(since)));
+      batch.push(...(await feed(new Date(Date.parse(cursors[name] ?? start) - OVERLAP_MS))));
+      cursors[name] = now.toISOString();
     } catch (error) {
       errors.push(`${name}: ${String(error instanceof Error ? error.message : error).slice(0, 160)}`);
     }
@@ -91,17 +97,20 @@ export async function watchOnce(now = new Date(), feeds: Record<string, Feed> = 
     const uses = graphs.flatMap(({ repo, graph }) =>
       advisory.packages.flatMap((p) => findPackage(graph, p.name).filter((o) => affects(p, o.version)).map((o) => ({ repo, name: o.name, version: o.version, direct: o.direct }))),
     );
-    if (!uses.length) continue;
-    hits.push({ advisory, uses });
-    [advisory.id, ...advisory.aliases].forEach((id) => alerted.add(id));
+    if (uses.length) hits.push({ advisory, uses });
   }
 
-  const texts = hits
-    .filter((h) => !h.uses.some((u) => u.name === handled))
-    .map((h) => ({ to: owners.lead, text: alertText(h) }));
-  const sent = texts.length ? await sendAll(texts, owners.lead) : [];
+  const markAlerted = (h: WatchHit) => [h.advisory.id, ...h.advisory.aliases].forEach((id) => alerted.add(id));
+  const toSend = hits.filter((h) => {
+    if (!h.uses.some((u) => u.name === handled)) return true;
+    markAlerted(h); // already being handled in the open incident
+    return false;
+  });
+  const sent = toSend.length ? await sendAll(toSend.map((h) => ({ to: owners.lead, text: alertText(h) })), owners.lead) : [];
+  const retry: FeedAdvisory[] = [];
+  toSend.forEach((h, i) => (sent[i]?.ok ? markAlerted(h) : retry.push(h.advisory)));
 
-  await s.setJson(KEY, { since: now.toISOString(), alerted: [...alerted].slice(-MAX_ALERTED) } satisfies WatchState);
+  await s.setJson(KEY, { since: start, cursors, alerted: [...alerted].slice(-MAX_ALERTED), retry: retry.slice(0, 50) } satisfies WatchState);
   return { checked: fresh.length, hits, sent, errors };
 }
 

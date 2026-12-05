@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
-import { openIncident } from "../agent/lib/incident";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { findAdvisory, openIncident } from "../agent/lib/incident";
 import { parseOwners, setOwners } from "../agent/lib/owners";
 import { watchOnce } from "../agent/lib/watch";
 import { MemoryStore, setStore } from "../shared/state";
@@ -25,6 +25,12 @@ beforeEach(() => {
   setOwners(parseOwners(readFileSync("owners.yaml", "utf8")));
   setStore(new MemoryStore());
   setGitHub(new DryRunGitHub("blast-radius-demo", read));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete process.env.KEIKI_API_KEY;
+  delete process.env.KEIKI_AGENT_ID;
 });
 
 const adv = (id: string, name: string, range: string, extra: Partial<FeedAdvisory> = {}): FeedAdvisory => ({
@@ -104,5 +110,41 @@ describe("watchOnce", () => {
     const r = await watchOnce(now, { down: async () => { throw new Error("503"); }, fixture: fixtureMalware });
     expect(r.errors[0]).toMatch(/down: 503/);
     expect(r.sent).toHaveLength(1);
+  });
+  it("retries an alert whose text failed", async () => {
+    process.env.KEIKI_API_KEY = "k";
+    process.env.KEIKI_AGENT_ID = "a";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("down", { status: 503 })));
+    const first = await watchOnce(now, { fixture: async () => [] , staged: fixtureMalware });
+    expect(first.sent[0]).toMatchObject({ ok: false });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 201 })));
+    const second = await watchOnce(new Date(now.getTime() + 300_000), { staged: async () => [] });
+    expect(second.sent.filter((d) => d.ok && /Blast Radius watch/.test(d.text))).toHaveLength(1);
+  });
+  it("re-reads a feed from where it last succeeded", async () => {
+    const seen: Date[] = [];
+    let fail = true;
+    const flaky = async (since: Date) => {
+      seen.push(since);
+      if (fail) throw new Error("503");
+      return [];
+    };
+    await watchOnce(now, { flaky });
+    await watchOnce(new Date(now.getTime() + 86_400_000), { flaky });
+    fail = false;
+    await watchOnce(new Date(now.getTime() + 2 * 86_400_000), { flaky });
+    expect(seen[2].getTime()).toBe(seen[0].getTime());
+  });
+});
+
+describe("findAdvisory", () => {
+  it("opens from a GitHub-only malware advisory", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      String(url).includes("api.osv.dev")
+        ? Response.json({})
+        : Response.json([{ ghsa_id: "GHSA-9", html_url: "https://github.com/advisories/GHSA-9", summary: "Malware in evil-pkg", published_at: "2026-12-05T10:00:00Z", vulnerabilities: [{ package: { ecosystem: "npm", name: "evil-pkg" }, vulnerable_version_range: ">= 0" }] }]),
+    ));
+    const { advisory } = await findAdvisory("evil-pkg", "2.0.0");
+    expect(advisory).toMatchObject({ id: "GHSA-9", source: "github", badVersions: ["2.0.0"] });
   });
 });
