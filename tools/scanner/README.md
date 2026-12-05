@@ -1,15 +1,18 @@
-# npm lockfile scanner
+# Lockfile scanner
 
 Requires Node.js 24+. From this directory, run `npm ci`, `npm test`, and
 `npm run typecheck`.
 
 ```ts
-import { readFileSync } from "node:fs";
-import { findPackageMatches, parsePackageLock } from "./package-lock.ts";
+import { findPackageMatches, parseLockfile } from "./lockfile.ts";
 
-const installed = parsePackageLock(readFileSync("path/to/package-lock.json", "utf8"));
+const installed = await parseLockfile("path/to/repo");
 const matches = findPackageMatches(installed, "@br-demo/date-utils", "1.4.1");
 ```
+
+Pass a repository directory or the exact `package-lock.json` or `pnpm-lock.yaml`
+path. If both files exist, select one explicitly. For content already in memory,
+use `parsePackageLock` (npm JSON) or `parsePnpmLock` (pnpm YAML).
 
 - `parsePackageLock` accepts JSON text or a decoded object for npm lockfile
   versions 1–3. It reads no files and installs nothing. Each record includes the
@@ -28,3 +31,8 @@ const matches = findPackageMatches(installed, "@br-demo/date-utils", "1.4.1");
   root dependency to the match, or `null` when the lockfile does not provide
   enough information. A `null` version means no installed version is known
   (for example, a v1 local link); it is not included in semver matches.
+- pnpm v9 treats each workspace importer's declared dependencies as direct and
+  uses snapshots to trace transitives, keeping distinct peer contexts separate.
+  Virtual-store paths are logical identifiers (the encoded snapshot key);
+  pnpm configuration can change the actual on-disk directory. Workspace links
+  without an installed package version are reported with `version: null`.
