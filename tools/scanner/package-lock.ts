@@ -170,6 +170,14 @@ function linkLocation(resolved: string): string {
   return location === "." ? "" : location;
 }
 
+function linkedPackageName(sourcePath: string, installName: string): string {
+  if (!sourcePath) return installName;
+  const basename = path.basename(sourcePath);
+  const parent = path.basename(path.dirname(sourcePath));
+  const name = parent.startsWith("@") ? `${parent}/${basename}` : basename;
+  return isPackageName(name) ? name : installName;
+}
+
 function readModern(packages: Fields, root: Fields, rootNames: Set<string>): Entry[] {
   const records = new Map(Object.entries(packages).map(([location, value]) => {
     if (location && (path.isAbsolute(location) || path.normalize(location) !== location ||
@@ -209,7 +217,8 @@ function readModern(packages: Fields, root: Fields, rootNames: Set<string>): Ent
     }
 
     const sourceAt = `packages[${JSON.stringify(sourcePath)}]`;
-    const name = string(metadata.name, `${sourceAt}.name`) ?? installName;
+    const name = string(metadata.name, `${sourceAt}.name`) ??
+      (sourcePath === location ? installName : linkedPackageName(sourcePath, installName));
     const version = string(metadata.version, `${sourceAt}.version`) ?? null;
     const fields = workspace ? projectDependencyFields : dependencyFields;
     const names = dependencyNames(metadata, sourceAt, fields.filter((field) => field !== "peerDependencies"));

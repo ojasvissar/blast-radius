@@ -108,6 +108,19 @@ test("v3 omits a backing package under node_modules unless it is independently r
   assert.deepEqual(inventory(), ["node_modules/linked-date", "node_modules/date-utils"]);
 });
 
+test("v3 infers the actual name of a linked npm package when its name is omitted", () => {
+  const packages = parsePackageLock({
+    lockfileVersion: 3,
+    packages: {
+      "": { dependencies: { "linked-date": "file:../vendor/node_modules/@br-demo/date-utils" } },
+      "node_modules/linked-date": { link: true, resolved: "../vendor/node_modules/@br-demo/date-utils" },
+      "../vendor/node_modules/@br-demo/date-utils": { version: "1.4.1" },
+    },
+  });
+  assert.deepEqual(findPackageMatches(packages, dateUtils, "1.4.1").map(({ installName, path }) => [installName, path]),
+    [["linked-date", "node_modules/linked-date"]]);
+});
+
 test("v3 reads backing metadata from non-install paths under node_modules", () => {
   const packages = parsePackageLock({
     lockfileVersion: 3,
