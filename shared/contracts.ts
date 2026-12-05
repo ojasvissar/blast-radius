@@ -9,7 +9,7 @@ export interface Advisory {
   windowStart: Iso;
   windowEnd: Iso;
   summary: string;
-  source: "fixture" | "osv";
+  source: "fixture" | "osv" | "github";
   references?: string[];
 }
 
