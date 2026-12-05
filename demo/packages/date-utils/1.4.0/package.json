@@ -1,0 +1,13 @@
+{
+  "name": "@br-demo/date-utils",
+  "version": "1.4.0",
+  "description": "Harmless date helpers for the Blast Radius demo",
+  "type": "module",
+  "exports": "./index.js",
+  "files": [
+    "index.js"
+  ],
+  "engines": {
+    "node": ">=24"
+  }
+}
