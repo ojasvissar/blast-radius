@@ -11,7 +11,7 @@ test("unconfigured board is explicitly demo mode and matches the fixture answer 
     scanned: 5,
     affected: 3,
     compromisedBuilds: 2,
-    unverifiableBuilds: 1,
+    unverifiableRepos: 1,
     exposedSecrets: 1,
     merged: 0,
   });

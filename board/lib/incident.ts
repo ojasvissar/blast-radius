@@ -107,7 +107,7 @@ export function summarize(incident: Incident) {
       (total, repo) => total + repo.compromisedBuilds,
       0,
     ),
-    unverifiableBuilds: incident.repos.filter(
+    unverifiableRepos: incident.repos.filter(
       (repo) => repo.ci === "unverifiable",
     ).length,
     exposedSecrets: incident.secrets.filter(

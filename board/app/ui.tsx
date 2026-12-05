@@ -447,8 +447,8 @@ export function IncidentBoard() {
                   <span>confirmed</span>
                 </div>
                 <p>
-                  {counts.unverifiableBuilds} additional unverifiable{" "}
-                  {counts.unverifiableBuilds === 1 ? "build" : "builds"}
+                  {counts.unverifiableRepos}{" "}
+                  {counts.unverifiableRepos === 1 ? "repo" : "repos"} with unverifiable builds
                 </p>
               </article>
               <article>
