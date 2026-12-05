@@ -73,11 +73,85 @@ describe("feeds", () => {
     expect(list.map((a) => a.id)).toEqual(["MAL-2026-2"]);
     expect(affects(list[0].packages[0], "1.0.0")).toBe(true);
   });
+  it("reads every new MAL entry from the OSV index", async () => {
+    const ids = Array.from({ length: 150 }, (_, i) => `MAL-2026-${i + 1}`);
+    const index = ids.map((id) => `2026-12-05T18:00:00Z,${id}`).join("\n");
+    const fetch = (async (url: string) => {
+      if (url.endsWith("modified_id.csv")) return new Response(index);
+      const id = decodeURIComponent(url.split("/").at(-1)!);
+      return Response.json({ id, affected: [{ package: { ecosystem: "npm", name: "evil-pkg" } }] });
+    }) as typeof globalThis.fetch;
+    const list = await osvMalware(new Date("2026-12-05T00:00:00Z"), fetch);
+    expect(list.map((a) => a.id)).toEqual(ids);
+  });
   it("reads GitHub malware advisories", async () => {
     const fetch = (async () =>
       Response.json([{ ghsa_id: "GHSA-1", cve_id: null, html_url: "https://github.com/advisories/GHSA-1", summary: "Malware in evil-pkg", published_at: "2026-12-05T10:00:00Z", vulnerabilities: [{ package: { ecosystem: "npm", name: "evil-pkg" }, vulnerable_version_range: ">= 0" }] }])) as unknown as typeof globalThis.fetch;
     const list = await githubMalware(new Date("2026-12-05T00:00:00Z"), fetch, undefined);
     expect(list[0]).toMatchObject({ id: "GHSA-1", packages: [{ name: "evil-pkg", range: ">= 0" }] });
+  });
+  it("follows GitHub advisory pagination while the page is within the date range", async () => {
+    const firstPage = Array.from({ length: 100 }, (_, i) => ({
+      ghsa_id: `GHSA-${i + 1}`,
+      html_url: `https://github.com/advisories/GHSA-${i + 1}`,
+      summary: "Malware in evil-pkg",
+      published_at: "2026-12-05T10:00:00Z",
+      vulnerabilities: [{ package: { ecosystem: "npm", name: "evil-pkg" }, vulnerable_version_range: ">= 0" }],
+    }));
+    const secondPage = [{
+      ghsa_id: "GHSA-101",
+      html_url: "https://github.com/advisories/GHSA-101",
+      summary: "Malware in evil-pkg",
+      published_at: "2026-12-05T10:00:00Z",
+      vulnerabilities: [{ package: { ecosystem: "npm", name: "evil-pkg" }, vulnerable_version_range: ">= 0" }],
+    }];
+    const fetch = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).includes("page=2")) return Response.json(secondPage);
+      return Response.json(firstPage, { headers: { link: '<https://api.github.com/advisories?page=2>; rel="next"' } });
+    }) as unknown as typeof globalThis.fetch;
+    const list = await githubMalware(new Date("2026-12-05T00:00:00Z"), fetch, undefined);
+    expect(list).toHaveLength(101);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+  it("follows all GitHub advisory pages in a large backfill", async () => {
+    const fetch = vi.fn(async (url: string | URL | Request) => {
+      const page = Number(new URL(String(url)).searchParams.get("page") ?? "1");
+      const advisories = Array.from({ length: 100 }, (_, i) => ({
+        ghsa_id: `GHSA-${page}-${i + 1}`,
+        html_url: `https://github.com/advisories/GHSA-${page}-${i + 1}`,
+        summary: "Malware in evil-pkg",
+        published_at: "2026-12-05T10:00:00Z",
+        vulnerabilities: [{ package: { ecosystem: "npm", name: "evil-pkg" }, vulnerable_version_range: ">= 0" }],
+      }));
+      const init = page < 25
+        ? { headers: { link: `<https://api.github.com/advisories?page=${page + 1}>; rel="next"` } }
+        : undefined;
+      return Response.json(advisories, init);
+    }) as unknown as typeof globalThis.fetch;
+    const list = await githubMalware(new Date("2026-12-05T00:00:00Z"), fetch, undefined);
+    expect(list).toHaveLength(2500);
+    expect(fetch).toHaveBeenCalledTimes(25);
+  });
+  it("stops GitHub advisory pagination when the last item is older than since", async () => {
+    const fetch = vi.fn(async () => Response.json([
+      {
+        ghsa_id: "GHSA-new",
+        html_url: "https://github.com/advisories/GHSA-new",
+        summary: "Malware in evil-pkg",
+        published_at: "2026-12-05T10:00:00Z",
+        vulnerabilities: [{ package: { ecosystem: "npm", name: "evil-pkg" }, vulnerable_version_range: ">= 0" }],
+      },
+      {
+        ghsa_id: "GHSA-old",
+        html_url: "https://github.com/advisories/GHSA-old",
+        summary: "Older malware in evil-pkg",
+        published_at: "2026-12-04T10:00:00Z",
+        vulnerabilities: [{ package: { ecosystem: "npm", name: "evil-pkg" }, vulnerable_version_range: ">= 0" }],
+      },
+    ], { headers: { link: '<https://api.github.com/advisories?page=2>; rel="next"' } })) as unknown as typeof globalThis.fetch;
+    const list = await githubMalware(new Date("2026-12-05T00:00:00Z"), fetch, undefined);
+    expect(list.map((a) => a.id)).toEqual(["GHSA-new"]);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
 
