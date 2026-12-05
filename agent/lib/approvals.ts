@@ -14,7 +14,12 @@ const APPROVE = /^(ok|okay|approve|approved|lgtm|merge|yes|yep|ship it)(?![a-z])
 const ROTATE = /^(rotate|rotated|approve rotate|ok rotate)(?![a-z])[\s:#,]*(\d+)?[\s.!]*$/i;
 const REFUSE = /^(no|nope|reject|deny|hold|don'?t|do not)(?![a-z])[\s:#,]*(\d+)?[\s.!]*$/i;
 // "skip legacy-billing, it's frozen": a reason after a comma/colon/dash or "because" is allowed.
-const CONDITIONAL = /\b(if|unless|until|maybe|later|not yet)\b/i;
+// A reason may not defer or condition the order: "skip x, after CI passes" / "skip x, but only if CI fails".
+const DEFERRED = /^(?:if|unless|until|after|once|when|only|but|maybe|later|not yet|tomorrow)\b/i;
+function isConditional(rest: string) {
+  const reason = rest.replace(/^[\s,;:.!-]+/, "");
+  return DEFERRED.test(reason) || /\b(?:if|unless)\b/i.test(reason);
+}
 const SKIP = /^skip\s+([a-z0-9_-]+(?:\.[a-z0-9_-]+)*?)(?:[\s.!]*$|\s*[,;:]\s.*$|\s+(?:-|because|since|as|it'?s)\s.*$)/i;
 
 /** Strict parser: anything it can't map to exactly one action is "unclear". */
@@ -30,7 +35,7 @@ export function parseReply(raw: string): Reply {
   if (m) return { action: "refuse", ref: m[2] ? Number(m[2]) : undefined };
   m = text.match(SKIP);
   // A conditional ("skip x, but only if CI fails") is not an order; ask instead of acting.
-  if (m && !CONDITIONAL.test(text.slice(m[1].length + 5))) return { action: "skip", repo: m[1].toLowerCase() };
+  if (m && !isConditional(text.slice(m[1].length + 5))) return { action: "skip", repo: m[1].toLowerCase() };
   return { action: "unclear" };
 }
 

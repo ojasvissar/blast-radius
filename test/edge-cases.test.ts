@@ -440,6 +440,7 @@ describe("11. Review follow-ups", () => {
   beforeEach(() => setup());
   it("a conditional skip is not an order", () => {
     expect(parseReply("skip payments-api, but only if CI fails").action).toBe("unclear");
+    expect(parseReply("skip payments-api, after CI passes").action).toBe("unclear");
     expect(parseReply("skip legacy-billing - it's frozen")).toEqual({ action: "skip", repo: "legacy-billing" });
     expect(parseReply("skip legacy-billing because it was frozen after the migration")).toEqual({ action: "skip", repo: "legacy-billing" });
   });
