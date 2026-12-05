@@ -1,0 +1,27 @@
+# Fictional contacts with reserved example numbers. Replace locally for a live rehearsal.
+repos:
+  blast-radius-demo/payments-api:
+    name: Avery Chen
+    phone: "+1-202-555-0101"
+  blast-radius-demo/legacy-billing:
+    name: Jordan Rivera
+    phone: "+1-202-555-0102"
+  blast-radius-demo/invoice-worker:
+    name: Riley Shah
+    phone: "+1-202-555-0103"
+  blast-radius-demo/customer-portal:
+    name: Sam Taylor
+    phone: "+1-202-555-0104"
+  blast-radius-demo/reporting-api:
+    name: Morgan Park
+    phone: "+1-202-555-0105"
+secrets:
+  NPM_TOKEN:
+    name: Casey Brooks
+    phone: "+1-202-555-0106"
+backup:
+  name: Jamie Brooks
+  phone: "+1-202-555-0107"
+incidentLead:
+  name: Alex Reed
+  phone: "+1-202-555-0108"

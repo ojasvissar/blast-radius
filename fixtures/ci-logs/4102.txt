@@ -1,0 +1,20 @@
+2026-12-05T09:15:00Z Current runner version: '2.329.0'
+2026-12-05T09:15:01Z ##[group]Run actions/checkout@v4
+2026-12-05T09:15:02Z Syncing repository: blast-radius-demo/payments-api
+2026-12-05T09:15:04Z [command]/usr/bin/git log -1 --format=%H
+2026-12-05T09:15:04Z 3bc7e4513bc7e4513bc7e4513bc7e4513bc7e451
+2026-12-05T09:15:04Z ##[endgroup]
+2026-12-05T09:15:05Z ##[group]Run npm ci
+2026-12-05T09:15:05Z npm ci
+2026-12-05T09:15:05Z shell: /usr/bin/bash -e {0}
+2026-12-05T09:15:05Z env:
+2026-12-05T09:15:05Z   NPM_TOKEN: ***
+2026-12-05T09:15:05Z ##[endgroup]
+2026-12-05T09:15:19Z
+2026-12-05T09:15:19Z added 24 packages in 14s
+2026-12-05T09:15:20Z ##[group]Run npm ls @br-demo/date-utils --depth=0
+2026-12-05T09:15:20Z npm ls @br-demo/date-utils --depth=0
+2026-12-05T09:15:20Z ##[endgroup]
+2026-12-05T09:15:21Z payments-api@1.0.0 /home/runner/work/payments-api/payments-api
+2026-12-05T09:15:21Z └── @br-demo/date-utils@1.4.1
+2026-12-05T09:15:23Z Cleaning up orphan processes
