@@ -90,7 +90,7 @@ describe("incident flow (dry run)", () => {
     const t2 = await tick(at(6));
     expect([...t.sent, ...t2.sent].some((s) => s.to.phone === J2 && /CI failed/.test(s.text))).toBe(true);
     const approve = await handleMessage(J2, `OK ${await mergeRef("auth-service", repo.pr!.number)}`, at(10));
-    expect(approve.reply).toMatch(/already cancelled \(CI failed/);
+    expect(approve.reply).toMatch(/Not merged: CI failed/);
   });
 
   it("asks unverified senders to use a known number", async () => {

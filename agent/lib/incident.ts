@@ -176,6 +176,12 @@ export async function openIncident(principal: string, pkg: string, version?: str
     const state: RepoState = { repo: f.repo, owner: cfg.owner.name, status: f.affected ? "affected" : "clean", fixStrategy: f.fixStrategy };
     incident.repos[f.repo] = state;
     if (!f.affected || !advisory.safeVersion) continue;
+    if (f.versions.some((v) => v.startsWith("unknown"))) {
+      state.status = "needs_human";
+      state.note = "lockfile unreadable; no automatic fix";
+      logEvent(incident, "error", `${f.repo}: ${state.note}`, now);
+      continue;
+    }
     const files = repos.find((r) => r.repo === f.repo)!;
     try {
       if (f.fixStrategy === "devin") {
@@ -266,7 +272,13 @@ async function executeApproval(incident: Incident, a: ApprovalRequest, now: Date
 
 async function tryMerge(incident: Incident, repo: RepoState, a: ApprovalRequest, now: Date, out: Outbox[]): Promise<string> {
   if (!repo.pr) return `${repo.repo} has no PR yet.`;
-  const checks = await gh().checks(repo.repo, repo.pr.headSha ?? "");
+  let checks: Awaited<ReturnType<ReturnType<typeof gh>["checks"]>>;
+  try {
+    checks = await gh().checks(repo.repo, repo.pr.headSha ?? "");
+  } catch (error) {
+    logEvent(incident, "error", `${repo.repo} #${repo.pr.number}: CI check failed, will retry: ${String(error).slice(0, 120)}`, now);
+    return `Approved. Couldn't reach GitHub to check ${repo.repo} #${repo.pr.number}; it merges on the next check once CI passes.`;
+  }
   repo.pr.ci = checks.state === "pending" ? "pending" : checks.state;
   if (checks.state === "pending") return `Approved. ${repo.repo} #${repo.pr.number} merges as soon as CI passes.`;
   if (checks.state === "failure") {
@@ -450,24 +462,31 @@ async function tickRepo(incident: Incident, repo: RepoState, owners: ReturnType<
         }
       }
 
-      if (repo.pr && repo.pr.ci === "pending") {
+      const prNumber = repo.pr?.number;
+      const a = Object.values(incident.approvals).find((x) => x.kind === "merge" && x.target === repo.repo && x.prNumber === prNumber);
+      // Poll pending CI, failed CI (a rerun may pass) and approved-but-unmerged PRs (a merge attempt may have errored).
+      if (repo.pr && repo.status !== "merged" && (repo.pr.ci !== "success" || a?.status === "approved")) {
         const checks = await gh().checks(repo.repo, repo.pr.headSha ?? "");
         if (checks.state === "pending") return;
+        const previous = repo.pr.ci;
         repo.pr.ci = checks.state;
-        const prNumber = repo.pr.number;
-        const a = Object.values(incident.approvals).find((x) => x.kind === "merge" && x.target === repo.repo && x.prNumber === prNumber);
         if (checks.state === "failure") {
+          if (previous === "failure") return;
           repo.pr.failingCheck = checks.failing;
           if (repo.status !== "needs_human") repo.status = "ci_failed";
           const owner = owners.repos[repo.repo].owner;
           if (a?.status === "approved") (a.status = "failed"), (a.result = `CI failed (${checks.failing})`);
-          else if (a && open(a)) (a.status = "cancelled"), (a.result = `CI failed (${checks.failing}); nothing to approve`);
           out.push({ to: owner, reason: "ci-failed", text: `${repo.repo} #${repo.pr.number}: CI failed (${checks.failing}). Not merging; it stays NOT fixed. ${repo.pr.url}` });
           logEvent(incident, "ci_failed", `${repo.repo} #${repo.pr.number}: ${checks.failing} failed`, now);
           changes.push(`${repo.repo}: CI failed`);
         } else if (a?.status === "approved") {
           await tryMerge(incident, repo, a, now, out);
-          changes.push(`${repo.repo}: merged`);
+          if ((repo.status as string) === "merged") changes.push(`${repo.repo}: merged`);
+        } else if (previous === "failure" && a && open(a)) {
+          if (repo.status === "ci_failed") repo.status = "awaiting_approval";
+          logEvent(incident, "pr", `${repo.repo} #${repo.pr.number}: CI passed on rerun`, now);
+          out.push({ to: owners.repos[repo.repo].owner, reason: "owner-request", text: `${repo.repo} #${repo.pr.number}: CI now passes. ${approvalLine(a, incident)}` });
+          changes.push(`${repo.repo}: CI passed on rerun`);
         }
       }
     }

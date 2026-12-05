@@ -434,3 +434,47 @@ describe("10. Demo-script consistency", () => {
     expect(c).not.toMatch(/Waiting on/);
   });
 });
+
+/* ------------------------------------------------------------------ */
+describe("11. Review follow-ups", () => {
+  beforeEach(() => setup());
+  it("a conditional skip is not an order", () => {
+    expect(parseReply("skip payments-api, but only if CI fails").action).toBe("unclear");
+    expect(parseReply("skip legacy-billing - it's frozen")).toEqual({ action: "skip", repo: "legacy-billing" });
+  });
+  it("an unreadable lockfile gets no automatic PR", async () => {
+    gh = new DryRunGitHub("blast-radius-demo", (repo, path) => (repo === "docs-site" && path === "package-lock.json" ? "{ not json" : read(repo, path)));
+    setGitHub(gh);
+    await open();
+    const docs = (await inc()).repos["docs-site"];
+    expect(docs.status).toBe("needs_human");
+    expect(docs.pr).toBeUndefined();
+  });
+  it("an approved merge retries after a GitHub error mid-tick", async () => {
+    await open();
+    const real = gh.checks.bind(gh);
+    let calls = 0;
+    gh.checks = async (repo, sha) => {
+      if (repo === "payments-api" && [1, 3].includes(++calls)) throw new Error("GitHub 502");
+      return real(repo, sha);
+    };
+    const r = await handleMessage(J1, `OK ${await refFor("merge", "payments-api")}`, at(1));
+    expect(r.reply).toMatch(/Approved/);
+    await tick(at(2)); // CI success, then the merge's own check errors
+    expect((await inc()).repos["payments-api"].status).not.toBe("merged");
+    await tick(at(3));
+    expect((await inc()).repos["payments-api"].status).toBe("merged");
+  });
+  it("a passing CI rerun lets the owner approve", async () => {
+    setup("fail");
+    await open();
+    await tick(at(5)); // Devin fails -> fallback pin PR
+    await tick(at(6)); // CI fails
+    const real = gh.checks.bind(gh);
+    gh.checks = async (repo, sha) => (repo === "auth-service" ? { state: "success" } : real(repo, sha));
+    const t = await tick(at(7));
+    expect(t.sent.some((s) => s.to.phone === J2 && /CI now passes/.test(s.text))).toBe(true);
+    const r = await handleMessage(J2, `OK ${await refFor("merge", "auth-service")}`, at(8));
+    expect(r.reply).toMatch(/Merged auth-service/);
+  });
+});
