@@ -6,7 +6,7 @@ Everything here is staged. The advisory is fictional, the bad package version is
 - `ci-runs.json`: an array of synthetic GitHub Actions runs, keyed by the combination of `repo` and `runId`. Each includes the workflow, UTC start/end, and commit SHA. Paths are relative to this directory. A missing log has `logExists: false` and `logPath: null`.
 - `ci-logs/*.txt`: timestamped log excerpts. The `npm ci` step shows environment variable names with masked values, and the subsequent `npm ls` output shows the installed version.
 - `owners.yaml`: example repo and secret owners (maps keyed by full repo name or secret name), a backup escalation contact, and the incident lead.
-- `fixtures.test.mjs`: validates the log index and checks the expected CI findings. Run `node --test fixtures/fixtures.test.mjs` from the repo root.
+- `fixtures.test.mjs`: validates the log index and checks the expected CI findings. Run `node --test fixtures/osv-style/fixtures.test.mjs` from the repo root.
 
 ## Answer key
 
