@@ -1,5 +1,6 @@
 // Local stand-in for Keiki: signs keiki.turn pushes to the Eve app and implements the turn + developer endpoints it calls.
 // Usage: KEIKI_SIGNING_SECRET=dev npm run fake-keiki, then: curl -XPOST localhost:4100/say -d '{"from":"+15550000001","text":"..."}'
+import "./env";
 import { createHmac, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 

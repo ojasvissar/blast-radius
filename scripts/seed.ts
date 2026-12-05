@@ -1,4 +1,5 @@
 // Creates the five demo repos in DEMO_GITHUB_ORG and pushes their files plus a dummy NPM_TOKEN secret.
+import "./env";
 import { config } from "../shared/config";
 import { loadOwners } from "../agent/lib/owners";
 import { rotateActionsSecret } from "../tools/secrets/rotate";

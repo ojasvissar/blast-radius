@@ -1,4 +1,5 @@
 // Resets the demo: clears incident state and, with GITHUB_TOKEN, closes fix PRs, deletes fix branches and restores main.
+import "./env";
 import { rm } from "node:fs/promises";
 import { config } from "../shared/config";
 import { replaceIncident } from "../shared/state";
