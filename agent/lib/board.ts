@@ -1,4 +1,4 @@
-import type { Incident } from "../shared/contracts";
+import type { Incident } from "../../shared/contracts";
 
 export function publicState(incident: Incident | null) {
   if (!incident) return { incident: null };

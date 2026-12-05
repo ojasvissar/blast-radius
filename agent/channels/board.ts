@@ -1,6 +1,6 @@
 import { defineChannel, GET } from "eve/channels";
 import { readIncident } from "../../shared/state";
-import { boardHtml, publicState } from "../../board/render";
+import { boardHtml, publicState } from "../lib/board";
 
 /** Read-only incident board. Phone numbers are stripped. */
 export default defineChannel({

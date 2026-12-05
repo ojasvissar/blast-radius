@@ -1,12 +1,12 @@
 # Incident board — owner E
 
 A read-only, responsive Next.js app for the projector alongside the lead's
-iMessage thread. All files are under `board/`; no changes to `shared/`, no
+iMessage thread. All files are under `apps/board/`; no changes to `shared/`, no
 approval or mutation endpoints, and no dependence on the unmerged fixtures PR.
 
 ## Run
 
-Node.js 24+; from `board/`:
+Node.js 24+; from `apps/board/`:
 
 ```sh
 npm ci
@@ -128,5 +128,5 @@ page. Upstream authentication alone does not make the board private.
   not revert to staged data. Restore it and confirm automatic recovery.
 - Check the layout on a phone; the wide repo table scrolls inside its panel.
 
-The fake dispatcher is owned outside `board/`; it must write the shared store
+The fake dispatcher is owned outside `apps/board/`; it must write the shared store
 used by the configured producer to drive these live checks end to end.
