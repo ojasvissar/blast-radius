@@ -342,16 +342,16 @@ export async function handleMessage(principal: string, text: string, now = new D
     const sender = personByPhone(owners, phone);
     const res = resolveApproval(incident, phone, reply, sender, now);
     if (res.outcome === "wrong_sender") {
-      logEvent(incident, "rejected", `${sender?.name ?? phone} tried to approve #${res.approval.ref} (${res.approval.target}); not an owner`, now);
+      logEvent(incident, "rejected", `${sender?.name ?? "an unlisted number"} tried to approve #${res.approval.ref} (${res.approval.target}); not an owner`, now);
       return { reply: res.message, out: [] };
     }
     if (res.outcome === "accepted") {
-      logEvent(incident, "approved", `${sender?.name ?? phone} approved ${res.approval.kind} #${res.approval.ref} (${res.approval.target})`, now);
+      logEvent(incident, "approved", `${sender?.name ?? "an unlisted number"} approved ${res.approval.kind} #${res.approval.ref} (${res.approval.target})`, now);
       return executeApproval(incident, res.approval, now);
     }
     if (res.outcome === "refused") {
-      logEvent(incident, "held", `${sender?.name ?? phone} held #${res.approval.ref} (${res.approval.target})`, now);
-      return { reply: `Holding #${res.approval.ref}. Lead notified.`, out: [{ to: incident.lead, reason: "lead-update", text: `${sender?.name ?? phone} is holding #${res.approval.ref} (${res.approval.target}).` }] };
+      logEvent(incident, "held", `${sender?.name ?? "an unlisted number"} held #${res.approval.ref} (${res.approval.target})`, now);
+      return { reply: `Holding #${res.approval.ref}. Lead notified.`, out: [{ to: incident.lead, reason: "lead-update", text: `${sender?.name ?? "an unlisted number"} is holding #${res.approval.ref} (${res.approval.target}).` }] };
     }
     if (isLead && res.outcome !== "already_done") {
       return { reply: "Lead commands: STATUS, SKIP <repo>, CLOSE. Owners approve their own items.", out: [] };

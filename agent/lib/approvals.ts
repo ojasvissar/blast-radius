@@ -77,11 +77,11 @@ export function resolveApproval(incident: Incident, senderRaw: string, reply: Re
   }
   if (reply.action === "refuse") {
     approval.status = "failed";
-    approval.result = `held by ${sender?.name ?? phone}`;
+    approval.result = `held by ${sender?.name ?? "an unlisted number"}`;
     return { outcome: "refused", approval };
   }
   approval.status = "approved";
-  approval.approvedBy = sender ?? { name: phone, phone };
+  approval.approvedBy = sender ?? { name: "an unlisted number", phone };
   approval.approvedAt = now.toISOString();
   return { outcome: "accepted", approval };
 }
