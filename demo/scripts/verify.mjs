@@ -24,10 +24,17 @@ for (const [index, version] of versions.entries()) {
 console.log("date-utils: all three versions match the demo API and marker contract");
 
 await withRegistry(async (registry, temp, packument) => {
+  const workspace = join(temp, "demo");
+  await cp(demoDir, workspace, {
+    recursive: true,
+    filter: (path) => !["node_modules", ".git", ".env"].includes(basename(path)),
+  });
+  const lockfiles = new Map();
   for (const { name, manager, version } of targets) {
-    const source = join(demoDir, "repos", name);
-    const dir = join(temp, name);
-    const lockfile = await readFile(join(source, manager === "npm" ? "package-lock.json" : "pnpm-lock.yaml"), "utf8");
+    const dir = join(workspace, "repos", name);
+    const lockfilePath = join(dir, manager === "npm" ? "package-lock.json" : "pnpm-lock.yaml");
+    const lockfile = await readFile(lockfilePath, "utf8");
+    lockfiles.set(lockfilePath, lockfile);
     const { integrity } = packument.versions[version].dist;
     assert.doesNotMatch(lockfile, /127\.0\.0\.1|localhost/i, name);
     if (manager === "npm") {
@@ -44,7 +51,6 @@ await withRegistry(async (registry, temp, packument) => {
       assert.ok(lockfile.includes(`'${packageName}@${version}':\n    resolution: {integrity: ${integrity}}`), name);
     }
 
-    await cp(source, dir, { recursive: true, filter: (path) => !["node_modules", ".git"].includes(basename(path)) });
     if (manager === "npm") {
       const [, ...flags] = install(manager, registry, temp, []);
       await run(manager, ["ci", ...flags], dir);
@@ -53,9 +59,21 @@ await withRegistry(async (registry, temp, packument) => {
     }
     await run(manager, ["test"], dir);
     console.log(`${name}: ${manager} lockfile resolves ${version}; baseline tests passed`);
+  }
 
+  const installedLockfile = join(workspace, "repos", "payments-api", "node_modules", ".package-lock.json");
+  const installedLock = await readFile(installedLockfile, "utf8");
+  await run(process.execPath, ["scripts/generate-lockfiles.mjs"], workspace);
+  assert.equal(await readFile(installedLockfile, "utf8"), installedLock, installedLockfile);
+  for (const [path, contents] of lockfiles) {
+    assert.equal(await readFile(path, "utf8"), contents, path);
+  }
+  console.log("lockfiles: regeneration after install preserved all lockfiles and npm's installed metadata");
+
+  for (const { name, manager, version } of targets) {
     if (version !== "1.4.1") continue;
 
+    const dir = join(workspace, "repos", name);
     const manifestPath = join(dir, "package.json");
     const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
     manifest.dependencies[packageName] = "1.4.2";
