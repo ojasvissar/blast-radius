@@ -775,6 +775,10 @@ export async function resetRepoSecret(
   return { repo, secretName: config.secretName, status: "reset" };
 }
 
+function isLoopbackHost(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]" || hostname === "::1";
+}
+
 export async function resetState(
   config: ResetConfig,
   deps: { fetchImpl?: typeof fetch; log?: (line: string) => void } = {},
@@ -799,6 +803,17 @@ export async function resetState(
 
   let remoteStatus: StateResetResult["remoteStatus"] = "skipped";
   if (config.stateResetUrl) {
+    const parsedUrl = new URL(config.stateResetUrl);
+    if (
+      config.stateResetToken &&
+      parsedUrl.protocol !== "https:" &&
+      !isLoopbackHost(parsedUrl.hostname)
+    ) {
+      throw new Error(
+        `Refusing to send STATE_RESET_TOKEN over unencrypted ${parsedUrl.protocol} URL (${config.stateResetUrl}); use https://.`,
+      );
+    }
+
     if (config.dryRun) {
       log(`[dry-run] state: would POST ${config.stateResetUrl}`);
       remoteStatus = "dry-run";

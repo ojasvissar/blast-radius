@@ -397,6 +397,20 @@ describe("resetState", () => {
       await rm(tmpRoot, { recursive: true, force: true });
     }
   });
+
+  it("refuses to send STATE_RESET_TOKEN over non-loopback HTTP", async () => {
+    const { fetchImpl, calls } = createMockFetch(() => jsonResponse({ ok: true }));
+    const config = parseArgs(
+      ["--state-reset-url", "http://board.example.com/api/reset"],
+      { STATE_RESET_TOKEN: "secret-reset-token" },
+      "/repo",
+    );
+    await assert.rejects(
+      () => resetState(config, { fetchImpl, log: () => {} }),
+      /Refusing to send STATE_RESET_TOKEN over unencrypted/,
+    );
+    assert.equal(calls.length, 0);
+  });
 });
 
 describe("resetDemo", () => {
