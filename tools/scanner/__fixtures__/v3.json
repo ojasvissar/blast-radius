@@ -1,0 +1,56 @@
+{
+  "name": "workspace-demo",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "workspaces": ["packages/*"],
+      "dependencies": {
+        "@br-demo/date-utils": "1.4.2",
+        "wrapper": "1.0.0"
+      }
+    },
+    "node_modules/@br-demo/date-utils": {
+      "version": "1.4.2"
+    },
+    "node_modules/@br-demo/app": {
+      "resolved": "packages/app",
+      "link": true
+    },
+    "node_modules/wrapper": {
+      "version": "1.0.0",
+      "dependencies": {
+        "date-alias": "npm:@br-demo/date-utils@1.4.1",
+        "local-helper": "file:../vendor/helper"
+      },
+      "optionalDependencies": {
+        "not-installed": "1.0.0"
+      }
+    },
+    "node_modules/date-alias": {
+      "name": "@br-demo/date-utils",
+      "version": "1.4.1"
+    },
+    "node_modules/local-helper": {
+      "resolved": "../vendor/helper",
+      "link": true
+    },
+    "../vendor/helper": {
+      "name": "local-helper"
+    },
+    "packages/app": {
+      "name": "@br-demo/app",
+      "version": "2.0.0",
+      "devDependencies": {
+        "@br-demo/date-utils": "1.4.1"
+      },
+      "dependencies": {
+        "wrapper": "1.0.0"
+      }
+    },
+    "packages/app/node_modules/@br-demo/date-utils": {
+      "version": "1.4.1",
+      "dev": true
+    }
+  }
+}

@@ -1,0 +1,47 @@
+[
+  {
+    "schema_version": "1.6.0",
+    "id": "BR-DEMO-2026-001",
+    "summary": "Staged incident: @br-demo/date-utils 1.4.1",
+    "details": "This fictional advisory models a bad npm release. The demo version is a harmless marker, not malware.",
+    "published": "2026-12-05T09:00:00Z",
+    "modified": "2026-12-05T11:00:00Z",
+    "affected": [
+      {
+        "package": {
+          "ecosystem": "npm",
+          "name": "@br-demo/date-utils"
+        },
+        "ranges": [
+          {
+            "type": "SEMVER",
+            "events": [
+              {
+                "introduced": "1.4.1"
+              },
+              {
+                "fixed": "1.4.2"
+              }
+            ]
+          }
+        ],
+        "versions": [
+          "1.4.1"
+        ]
+      }
+    ],
+    "references": [
+      {
+        "type": "WEB",
+        "url": "https://github.com/ojasvissar/blast-radius"
+      }
+    ],
+    "database_specific": {
+      "staged": true,
+      "attack_window": {
+        "start": "2026-12-05T09:00:00Z",
+        "end": "2026-12-05T11:00:00Z"
+      }
+    }
+  }
+]
