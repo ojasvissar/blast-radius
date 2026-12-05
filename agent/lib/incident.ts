@@ -77,7 +77,7 @@ export async function findAdvisory(pkg: string, version?: string): Promise<{ adv
   };
 }
 
-async function loadRepos(): Promise<Array<RepoFiles & { packageJson: string | null }>> {
+export async function loadRepos(): Promise<Array<RepoFiles & { packageJson: string | null }>> {
   const names = Object.keys(loadOwners().repos);
   return Promise.all(
     names.map(async (repo) => {
