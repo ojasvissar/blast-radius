@@ -132,6 +132,24 @@ test("v3 reads project metadata from a link to the root", () => {
     [["node_modules/self", true]]);
 });
 
+test("v3 does not follow an incompatible peer in a legacy-peer-deps lockfile", () => {
+  const packages = {
+    "": { dependencies: { wrapper: "1.0.0" } },
+    "node_modules/wrapper": {
+      version: "1.0.0",
+      dependencies: { bridge: "1.0.0" },
+      peerDependencies: { [dateUtils]: "^1.0.0" },
+    },
+    "node_modules/bridge": { version: "1.0.0", dependencies: { [dateUtils]: "2.0.0" } },
+    "node_modules/@br-demo/date-utils": { version: "2.0.0" },
+  };
+  const chain = () => findPackageMatches(parsePackageLock({ lockfileVersion: 3, packages }), dateUtils, "2.0.0")[0]
+    .dependencyChain;
+  assert.deepEqual(chain(), ["node_modules/wrapper", "node_modules/bridge", "node_modules/@br-demo/date-utils"]);
+  packages["node_modules/wrapper"].peerDependencies[dateUtils] = "^2.0.0";
+  assert.deepEqual(chain(), ["node_modules/wrapper", "node_modules/@br-demo/date-utils"]);
+});
+
 test("rejects malformed JSON, unsupported formats, invalid metadata and link targets", () => {
   assert.throws(() => parsePackageLock("{"), /Invalid package-lock.json: malformed JSON/);
   assert.throws(() => parsePackageLock([]), /lockfile must be an object/);

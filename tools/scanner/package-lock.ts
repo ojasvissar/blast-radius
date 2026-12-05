@@ -20,6 +20,7 @@ export interface ParseOptions {
 
 interface Entry {
   backingTarget?: boolean;
+  peerRanges?: Map<string, string>;
   sourcePath: string;
   names: Set<string>;
   installed: InstalledPackage;
@@ -64,17 +65,21 @@ function isPackageName(name: string): boolean {
     name.split("/").every((part) => part !== "." && part !== "..");
 }
 
-function dependencyNames(data: Fields, at: string, fields: string[]): Set<string> {
-  const names = new Set<string>();
+function dependencySpecs(data: Fields, at: string, fields: string[]): Map<string, string> {
+  const specs = new Map<string, string>();
   for (const field of fields) {
     for (const [name, spec] of Object.entries(optionalObject(data[field], `${at}.${field}`))) {
       if (!isPackageName(name) || typeof spec !== "string") {
         invalid(`${at}.${field} must map package names to dependency specifiers`);
       }
-      names.add(name);
+      specs.set(name, spec);
     }
   }
-  return names;
+  return specs;
+}
+
+function dependencyNames(data: Fields, at: string, fields: string[]): Set<string> {
+  return new Set(dependencySpecs(data, at, fields).keys());
 }
 
 function installedName(location: string, backingTarget: boolean): string | undefined {
@@ -207,9 +212,17 @@ function readModern(packages: Fields, root: Fields, rootNames: Set<string>): Ent
     const name = string(metadata.name, `${sourceAt}.name`) ?? installName;
     const version = string(metadata.version, `${sourceAt}.version`) ?? null;
     const fields = workspace ? projectDependencyFields : dependencyFields;
-    const names = dependencyNames(metadata, sourceAt, fields);
+    const names = dependencyNames(metadata, sourceAt, fields.filter((field) => field !== "peerDependencies"));
+    const peerRanges = new Map<string, string>();
+    for (const [peer, spec] of dependencySpecs(metadata, sourceAt, ["peerDependencies"])) {
+      if (names.has(peer)) continue;
+      names.add(peer);
+      const range = semver.validRange(spec);
+      if (range) peerRanges.set(peer, range);
+    }
     const item = entry(location, sourcePath, installName, name, version, metadata, names, sourceAt);
     item.backingTarget = backingTarget && sourcePath === location;
+    item.peerRanges = peerRanges;
     if (data !== metadata) {
       if (data.dev !== undefined) item.installed.dev = flag(data.dev, `${at}.dev`);
       if (data.optional !== undefined) item.installed.optional = flag(data.optional, `${at}.optional`);
@@ -248,6 +261,9 @@ function trace(entries: Entry[], rootNames: Set<string> | undefined): InstalledP
     for (const name of item.names) {
       const child = resolveInstalled(byPath, item.sourcePath, name);
       if (!child || child.installed.dependencyChain) continue;
+      const range = item.peerRanges?.get(name);
+      const version = child.installed.version;
+      if (range && version && semver.valid(version) && !semver.satisfies(version, range)) continue;
       child.installed.dependencyChain = [...item.installed.dependencyChain!, child.installed.path];
       queue.push(child);
     }
