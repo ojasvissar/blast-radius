@@ -1,0 +1,24 @@
+# Demo owners. Real phone numbers go in owners.local.yaml (gitignored) or the OWNERS_YAML env var.
+lead: { name: Ojasv (incident lead), phone: "+15550000001" }
+backup: { name: Sam (backup on-call), phone: "+15550000004" }
+repos:
+  payments-api:
+    owner: { name: Judge 1, phone: "+15550000002" }
+    fix: pin
+  web-storefront:
+    owner: { name: Judge 1, phone: "+15550000002" }
+    fix: pin
+  legacy-billing:
+    owner: { name: Priya, phone: "+15550000005" }
+    fix: pin
+    frozen: true
+  auth-service:
+    owner: { name: Judge 2, phone: "+15550000003" }
+    fix: devin
+  docs-site:
+    owner: { name: Priya, phone: "+15550000005" }
+    fix: pin
+secrets:
+  NPM_TOKEN:
+    owner: { name: Judge 2, phone: "+15550000003" }
+    repos: [payments-api, web-storefront, legacy-billing, auth-service]

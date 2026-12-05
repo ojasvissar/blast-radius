@@ -1,0 +1,12 @@
+{
+  "name": "payments-api",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node ci/check.mjs"
+  },
+  "dependencies": {
+    "@br-demo/date-utils": "^1.4.0",
+    "express": "^4.21.0"
+  }
+}
