@@ -441,6 +441,7 @@ describe("11. Review follow-ups", () => {
   it("a conditional skip is not an order", () => {
     expect(parseReply("skip payments-api, but only if CI fails").action).toBe("unclear");
     expect(parseReply("skip legacy-billing - it's frozen")).toEqual({ action: "skip", repo: "legacy-billing" });
+    expect(parseReply("skip legacy-billing because it was frozen after the migration")).toEqual({ action: "skip", repo: "legacy-billing" });
   });
   it("an unreadable lockfile gets no automatic PR", async () => {
     gh = new DryRunGitHub("blast-radius-demo", (repo, path) => (repo === "docs-site" && path === "package-lock.json" ? "{ not json" : read(repo, path)));
@@ -476,5 +477,17 @@ describe("11. Review follow-ups", () => {
     expect(t.sent.some((s) => s.to.phone === J2 && /CI now passes/.test(s.text))).toBe(true);
     const r = await handleMessage(J2, `OK ${await refFor("merge", "auth-service")}`, at(8));
     expect(r.reply).toMatch(/Merged auth-service/);
+  });
+  it("an OK sent while CI is failing merges once a rerun passes", async () => {
+    setup("fail");
+    await open();
+    await tick(at(5));
+    await tick(at(6));
+    const r = await handleMessage(J2, `OK ${await refFor("merge", "auth-service")}`, at(7));
+    expect(r.reply).toMatch(/Not merged: CI failed/);
+    const real = gh.checks.bind(gh);
+    gh.checks = async (repo, sha) => (repo === "auth-service" ? { state: "success" } : real(repo, sha));
+    await tick(at(8));
+    expect((await inc()).repos["auth-service"].status).toBe("merged");
   });
 });

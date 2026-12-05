@@ -284,11 +284,10 @@ async function tryMerge(incident: Incident, repo: RepoState, a: ApprovalRequest,
   if (checks.state === "failure") {
     repo.status = "ci_failed";
     repo.pr.failingCheck = checks.failing;
-    a.status = "failed";
-    a.result = `CI failed (${checks.failing})`;
+    a.result = `CI failed (${checks.failing}); merges if a rerun passes`;
     logEvent(incident, "ci_failed", `${repo.repo} #${repo.pr.number}: ${checks.failing} failed; not merged`, now);
     out.push({ to: incident.lead, reason: "lead-update", text: `${repo.repo} #${repo.pr.number} CI failed (${checks.failing}). Not merged; still NOT fixed.` });
-    return `Not merged: CI failed on ${repo.repo} #${repo.pr.number} (${checks.failing}). It stays marked not fixed. ${repo.pr.url}`;
+    return `Not merged: CI failed on ${repo.repo} #${repo.pr.number} (${checks.failing}). It stays marked not fixed, and merges automatically if a CI rerun passes. ${repo.pr.url}`;
   }
   if (!repo.pr.headSha) return `${repo.repo} #${repo.pr.number} has no checked commit yet.`;
   try {
@@ -475,7 +474,7 @@ async function tickRepo(incident: Incident, repo: RepoState, owners: ReturnType<
           repo.pr.failingCheck = checks.failing;
           if (repo.status !== "needs_human") repo.status = "ci_failed";
           const owner = owners.repos[repo.repo].owner;
-          if (a?.status === "approved") (a.status = "failed"), (a.result = `CI failed (${checks.failing})`);
+          if (a?.status === "approved") a.result = `CI failed (${checks.failing}); merges if a rerun passes`;
           out.push({ to: owner, reason: "ci-failed", text: `${repo.repo} #${repo.pr.number}: CI failed (${checks.failing}). Not merging; it stays NOT fixed. ${repo.pr.url}` });
           logEvent(incident, "ci_failed", `${repo.repo} #${repo.pr.number}: ${checks.failing} failed`, now);
           changes.push(`${repo.repo}: CI failed`);
