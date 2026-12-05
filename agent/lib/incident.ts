@@ -7,7 +7,8 @@ import { logEvent, readIncident, replaceIncident, updateIncident } from "../../s
 import { advisories } from "../../fixtures/advisories";
 import { builds } from "../../fixtures/ci/builds";
 import { scan, type RepoFiles } from "../../tools/scanner/scan";
-import { githubMalwareFor } from "../../tools/watcher/feeds";
+import { findPackage, parsePackageLock } from "../../tools/scanner/lockfile";
+import { affects, githubMalwareFor, type FeedAdvisory } from "../../tools/watcher/feeds";
 import { assessRisk } from "../../tools/risk/score";
 import { isMalicious, queryOsv } from "../../tools/scanner/osv";
 import { pinFiles } from "../../tools/fixers/pin";
@@ -54,6 +55,22 @@ export function senderPhone(principal: string | undefined | null): string | unde
   return /^\+\d{8,15}$/.test(phone) || phone.includes("@") ? phone : undefined;
 }
 
+/** GitHub gives a range, not a version list: every version in our lockfiles that the advisory covers is bad. */
+async function versionsInRange(advisory: FeedAdvisory, pkg: string, reported: string): Promise<string[]> {
+  const found = new Set([reported]);
+  for (const r of await loadRepos().catch(() => [])) {
+    if (!r.lockfile) continue;
+    try {
+      for (const o of findPackage(parsePackageLock(r.lockfile, r.repo), pkg)) {
+        if (advisory.packages.some((p) => affects(p, o.version))) found.add(o.version);
+      }
+    } catch {
+      // unreadable lockfiles are reported by the scan itself
+    }
+  }
+  return [...found];
+}
+
 export async function findAdvisory(pkg: string, rawVersion?: string): Promise<{ advisory?: Advisory; osv?: string[] }> {
   const version = rawVersion?.trim().replace(/^[v=]+/i, "") || undefined;
   const staged = advisories.find((a) => a.package === pkg && (!version || a.badVersions.includes(version)));
@@ -67,7 +84,7 @@ export async function findAdvisory(pkg: string, rawVersion?: string): Promise<{ 
     if (!gh) return { osv: vulns.map((v) => v.id) };
     return {
       osv: vulns.map((v) => v.id),
-      advisory: { id: gh.id, ecosystem: "npm", package: pkg, badVersions: [version], safeVersion: "", windowStart: gh.published || new Date(now.getTime() - 7 * 86400_000).toISOString(), windowEnd: now.toISOString(), summary: gh.summary, source: "github", references: [gh.url] },
+      advisory: { id: gh.id, ecosystem: "npm", package: pkg, badVersions: await versionsInRange(gh, pkg, version), safeVersion: "", windowStart: gh.published || new Date(now.getTime() - 7 * 86400_000).toISOString(), windowEnd: now.toISOString(), summary: gh.summary, source: "github", references: [gh.url] },
     };
   }
   return {

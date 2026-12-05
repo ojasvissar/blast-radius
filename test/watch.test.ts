@@ -147,4 +147,13 @@ describe("findAdvisory", () => {
     const { advisory } = await findAdvisory("evil-pkg", "2.0.0");
     expect(advisory).toMatchObject({ id: "GHSA-9", source: "github", badVersions: ["2.0.0"] });
   });
+  it("marks every lockfile version a GitHub range covers as bad", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      String(url).includes("api.osv.dev")
+        ? Response.json({})
+        : Response.json([{ ghsa_id: "GHSA-8", html_url: "https://github.com/advisories/GHSA-8", summary: "Malware", published_at: "2026-12-05T10:00:00Z", vulnerabilities: [{ package: { ecosystem: "npm", name: "@br-demo/date-utils" }, vulnerable_version_range: ">= 1.4.0, < 1.4.2" }] }]),
+    ));
+    const { advisory } = await findAdvisory("@br-demo/date-utils", "1.4.0");
+    expect(advisory?.badVersions.sort()).toEqual(["1.4.0", "1.4.1"]);
+  });
 });
