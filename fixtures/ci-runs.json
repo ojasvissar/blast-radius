@@ -1,0 +1,72 @@
+[
+  {
+    "repo": "blast-radius-demo/payments-api",
+    "runId": 4101,
+    "workflow": "CI",
+    "startedAt": "2026-12-05T08:40:00Z",
+    "finishedAt": "2026-12-05T08:40:23Z",
+    "commitSha": "a17c5d2ba17c5d2ba17c5d2ba17c5d2ba17c5d2b",
+    "logPath": "ci-logs/4101.txt",
+    "logExists": true
+  },
+  {
+    "repo": "blast-radius-demo/payments-api",
+    "runId": 4102,
+    "workflow": "CI",
+    "startedAt": "2026-12-05T09:15:00Z",
+    "finishedAt": "2026-12-05T09:15:23Z",
+    "commitSha": "3bc7e4513bc7e4513bc7e4513bc7e4513bc7e451",
+    "logPath": "ci-logs/4102.txt",
+    "logExists": true
+  },
+  {
+    "repo": "blast-radius-demo/legacy-billing",
+    "runId": 4103,
+    "workflow": "CI",
+    "startedAt": "2026-12-05T09:45:00Z",
+    "finishedAt": "2026-12-05T09:45:23Z",
+    "commitSha": "5d2a1a815d2a1a815d2a1a815d2a1a815d2a1a81",
+    "logPath": null,
+    "logExists": false
+  },
+  {
+    "repo": "blast-radius-demo/invoice-worker",
+    "runId": 4104,
+    "workflow": "CI",
+    "startedAt": "2026-12-05T10:10:00Z",
+    "finishedAt": "2026-12-05T10:10:23Z",
+    "commitSha": "8ac3b1078ac3b1078ac3b1078ac3b1078ac3b107",
+    "logPath": "ci-logs/4104.txt",
+    "logExists": true
+  },
+  {
+    "repo": "blast-radius-demo/invoice-worker",
+    "runId": 4105,
+    "workflow": "CI",
+    "startedAt": "2026-12-05T11:00:00Z",
+    "finishedAt": "2026-12-05T11:00:23Z",
+    "commitSha": "b72b9ce1b72b9ce1b72b9ce1b72b9ce1b72b9ce1",
+    "logPath": "ci-logs/4105.txt",
+    "logExists": true
+  },
+  {
+    "repo": "blast-radius-demo/customer-portal",
+    "runId": 4106,
+    "workflow": "CI",
+    "startedAt": "2026-12-05T10:28:00Z",
+    "finishedAt": "2026-12-05T10:28:23Z",
+    "commitSha": "cda56109cda56109cda56109cda56109cda56109",
+    "logPath": "ci-logs/4106.txt",
+    "logExists": true
+  },
+  {
+    "repo": "blast-radius-demo/reporting-api",
+    "runId": 4107,
+    "workflow": "CI",
+    "startedAt": "2026-12-05T11:30:00Z",
+    "finishedAt": "2026-12-05T11:30:23Z",
+    "commitSha": "f742bc98f742bc98f742bc98f742bc98f742bc98",
+    "logPath": "ci-logs/4107.txt",
+    "logExists": true
+  }
+]

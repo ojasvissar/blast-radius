@@ -1,43 +1,65 @@
-import { readFile, stat } from "node:fs/promises";
-import { basename, join } from "node:path";
-import { parsePackageLock } from "./package-lock.ts";
-import type { InstalledPackage, ParseOptions } from "./package-lock.ts";
-import { parsePnpmLock } from "./pnpm-lock.ts";
+import type { Occurrence } from "../../shared/contracts";
 
-export { findPackageMatches, parsePackageLock } from "./package-lock.ts";
-export type { InstalledPackage, ParseOptions } from "./package-lock.ts";
-export { parsePnpmLock } from "./pnpm-lock.ts";
-
-async function isFile(filename: string): Promise<boolean> {
-  try {
-    return (await stat(filename)).isFile();
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
-    throw error;
-  }
+interface LockPackage {
+  version?: string;
+  dev?: boolean;
+  dependencies?: Record<string, string | LockPackage>;
+}
+interface LockFile {
+  lockfileVersion?: number;
+  packages?: Record<string, LockPackage>;
+  dependencies?: Record<string, LockPackage & { requires?: Record<string, string> }>;
 }
 
-export async function parseLockfile(location: string, options?: ParseOptions): Promise<InstalledPackage[]> {
-  let filename = location;
-  if ((await stat(location)).isDirectory()) {
-    const files = await Promise.all(["package-lock.json", "pnpm-lock.yaml"].map(async (name) => {
-      const candidate = join(location, name);
-      return await isFile(candidate) ? candidate : undefined;
-    }));
-    const found = files.filter((file) => file !== undefined);
-    if (found.length !== 1) {
-      throw new Error(found.length === 0
-        ? `No supported lockfile in ${location}`
-        : `Multiple lockfiles in ${location}; pass the lockfile path explicitly`);
+export interface LockGraph {
+  occurrences: Occurrence[];
+  /** package name -> names of packages that depend on it */
+  dependents: Record<string, string[]>;
+}
+
+function nameFromPath(path: string): string {
+  const idx = path.lastIndexOf("node_modules/");
+  return idx === -1 ? path : path.slice(idx + "node_modules/".length);
+}
+
+function addDependent(graph: LockGraph, dep: string, parent: string) {
+  const list = (graph.dependents[dep] ??= []);
+  if (!list.includes(parent)) list.push(parent);
+}
+
+/** Parses npm package-lock.json (lockfileVersion 1, 2 or 3). */
+export function parsePackageLock(text: string, repo: string, lockfile = "package-lock.json"): LockGraph {
+  const lock = JSON.parse(text) as LockFile;
+  const graph: LockGraph = { occurrences: [], dependents: {} };
+  const rootName = "(root)";
+
+  if (lock.packages) {
+    const root = lock.packages[""] as (LockPackage & { devDependencies?: Record<string, string> }) | undefined;
+    const direct = new Set([...Object.keys(root?.dependencies ?? {}), ...Object.keys(root?.devDependencies ?? {})]);
+    for (const dep of direct) addDependent(graph, dep, rootName);
+    for (const [path, pkg] of Object.entries(lock.packages)) {
+      if (!path || !pkg.version) continue;
+      const name = nameFromPath(path);
+      const nested = path.split("node_modules/").length > 2;
+      graph.occurrences.push({ repo, lockfile, name, version: pkg.version, direct: !nested && direct.has(name), path });
+      for (const dep of Object.keys(pkg.dependencies ?? {})) addDependent(graph, dep, name);
     }
-    filename = found[0];
+    return graph;
   }
-  switch (basename(filename)) {
-    case "package-lock.json":
-      return parsePackageLock(await readFile(filename, "utf8"), options);
-    case "pnpm-lock.yaml":
-      return parsePnpmLock(await readFile(filename, "utf8"));
-    default:
-      throw new Error(`Unsupported lockfile: ${filename}`);
-  }
+
+  const walk = (deps: LockFile["dependencies"], prefix: string, depth: number) => {
+    for (const [name, pkg] of Object.entries(deps ?? {})) {
+      const path = `${prefix}node_modules/${name}`;
+      if (pkg.version) graph.occurrences.push({ repo, lockfile, name, version: pkg.version, direct: depth === 0, path });
+      if (depth === 0) addDependent(graph, name, rootName);
+      for (const dep of Object.keys(pkg.requires ?? {})) addDependent(graph, dep, name);
+      walk(pkg.dependencies as LockFile["dependencies"], `${path}/`, depth + 1);
+    }
+  };
+  walk(lock.dependencies, "", 0);
+  return graph;
+}
+
+export function findPackage(graph: LockGraph, name: string): Occurrence[] {
+  return graph.occurrences.filter((o) => o.name === name);
 }
