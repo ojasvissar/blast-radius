@@ -8,6 +8,9 @@ export interface Store {
   write(incident: Incident | null): Promise<void>;
   /** Cross-instance lock around read-modify-write. Returns the release function. */
   lock?(): Promise<() => Promise<void>>;
+  /** Small side documents (e.g. the advisory watcher's state), stored next to the incident. */
+  getJson<T>(key: string): Promise<T | null>;
+  setJson(key: string, value: unknown): Promise<void>;
 }
 
 const KEY = "blast-radius:incident";
@@ -29,6 +32,21 @@ export class FileStore implements Store {
     await writeFile(tmp, JSON.stringify(incident, null, 2));
     await rename(tmp, this.path);
   }
+  private side(key: string) {
+    return resolve(dirname(this.path), `${key.replace(/^blast-radius:/, "").replace(/[^a-z0-9_-]/gi, "_")}.json`);
+  }
+  async getJson<T>(key: string) {
+    try {
+      return JSON.parse(await readFile(this.side(key), "utf8")) as T | null;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+  }
+  async setJson(key: string, value: unknown) {
+    await mkdir(dirname(this.path), { recursive: true });
+    await writeFile(this.side(key), JSON.stringify(value, null, 2));
+  }
 }
 
 export class UpstashStore implements Store {
@@ -49,6 +67,13 @@ export class UpstashStore implements Store {
   async write(incident: Incident | null) {
     await this.call(incident ? ["SET", KEY, JSON.stringify(incident)] : ["DEL", KEY]);
   }
+  async getJson<T>(key: string) {
+    const raw = await this.call(["GET", key]);
+    return typeof raw === "string" ? (JSON.parse(raw) as T | null) : null;
+  }
+  async setJson(key: string, value: unknown) {
+    await this.call(value == null ? ["DEL", key] : ["SET", key, JSON.stringify(value)]);
+  }
   async lock(timeoutMs = 25_000) {
     const token = randomUUID();
     const until = Date.now() + timeoutMs;
@@ -64,6 +89,14 @@ export class UpstashStore implements Store {
 
 export class MemoryStore implements Store {
   value: Incident | null = null;
+  side = new Map<string, unknown>();
+  async getJson<T>(key: string) {
+    return this.side.has(key) ? (structuredClone(this.side.get(key)) as T) : null;
+  }
+  async setJson(key: string, value: unknown) {
+    if (value == null) this.side.delete(key);
+    else this.side.set(key, structuredClone(value));
+  }
   async read() {
     return this.value ? (structuredClone(this.value) as Incident) : null;
   }
