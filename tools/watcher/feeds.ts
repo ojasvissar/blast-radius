@@ -39,7 +39,7 @@ interface OsvRecord {
 }
 
 /** New npm malware (MAL-*) in OSV since `since`. The index is sorted newest first. */
-export async function osvMalware(since: Date, fetchImpl: typeof fetch = fetch, limit = 100): Promise<FeedAdvisory[]> {
+export async function osvMalware(since: Date, fetchImpl: typeof fetch = fetch): Promise<FeedAdvisory[]> {
   const res = await fetchImpl(OSV_INDEX, { signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`OSV index ${res.status}`);
   const ids: string[] = [];
@@ -48,7 +48,6 @@ export async function osvMalware(since: Date, fetchImpl: typeof fetch = fetch, l
     if (!id) continue;
     if (Date.parse(modified) < since.getTime()) break;
     if (id.startsWith("MAL-")) ids.push(id);
-    if (ids.length >= limit) break;
   }
   const out: FeedAdvisory[] = [];
   for (let i = 0; i < ids.length; i += 10) {
@@ -81,14 +80,28 @@ interface GithubAdvisory {
   vulnerabilities?: Array<{ package?: { ecosystem?: string; name?: string }; vulnerable_version_range?: string | null }>;
 }
 
+function nextPageUrl(link: string | null): string | undefined {
+  return link?.match(/<([^>]+)>\s*;\s*rel="next"/i)?.[1];
+}
+
 /** New npm malware advisories in the GitHub Advisory Database. A token is optional (raises the rate limit). */
 export async function githubMalware(since: Date, fetchImpl: typeof fetch = fetch, token = process.env.GITHUB_TOKEN): Promise<FeedAdvisory[]> {
-  const url = `https://api.github.com/advisories?ecosystem=npm&type=malware&sort=published&direction=desc&per_page=100&published=${encodeURIComponent(`>=${since.toISOString().slice(0, 10)}`)}`;
+  let url: string | undefined = `https://api.github.com/advisories?ecosystem=npm&type=malware&sort=published&direction=desc&per_page=100&published=${encodeURIComponent(`>=${since.toISOString().slice(0, 10)}`)}`;
   const headers: Record<string, string> = { accept: "application/vnd.github+json", "user-agent": "blast-radius-watch", "x-github-api-version": "2022-11-28" };
   if (token) headers.authorization = `Bearer ${token}`;
-  const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`GitHub advisories ${res.status}`);
-  return ((await res.json()) as GithubAdvisory[])
+  const items: GithubAdvisory[] = [];
+  for (let pages = 0; url && pages < 20; pages++) {
+    const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) throw new Error(`GitHub advisories ${res.status}`);
+    const page = (await res.json()) as GithubAdvisory[];
+    items.push(...page);
+    const last = page.at(-1);
+    const nextUrl = nextPageUrl(res.headers.get("link"));
+    url = nextUrl && last && Date.parse(last.published_at) >= since.getTime()
+      ? nextUrl
+      : undefined;
+  }
+  return items
     .filter((a) => Date.parse(a.published_at) >= since.getTime())
     .map((a) => ({
       id: a.ghsa_id,
