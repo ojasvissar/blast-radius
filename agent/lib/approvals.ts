@@ -57,11 +57,12 @@ export function resolveApproval(incident: Incident, senderRaw: string, reply: Re
       return { outcome: "ambiguous", message: `You have more than one pending item. Reply with the number: ${list}.` };
     }
   } else {
-    const kinds = reply.action === "approve" && reply.kind !== "any" ? [reply.kind] : (["merge", "rotate"] as const);
-    candidates = kinds.map((k) => incident.approvals[approvalKey(k, reply.ref!)]).filter(Boolean) as ApprovalRequest[];
+    candidates = approvals.filter((a) => a.ref === reply.ref);
     if (candidates.length === 0) return { outcome: "not_found", message: `No pending approval #${reply.ref} in this incident.` };
-    if (candidates.length > 1) candidates = candidates.filter((a) => a.approvers.includes(phone));
-    if (candidates.length !== 1) return { outcome: "ambiguous", message: `#${reply.ref} matches more than one item; reply OK ${reply.ref} for the PR or ROTATE ${reply.ref} for the secret.` };
+    const a = candidates[0];
+    if (reply.action === "approve" && reply.kind !== "any" && reply.kind !== a.kind) {
+      return { outcome: "unclear", approval: a, message: `#${a.ref} is ${a.kind === "merge" ? `the ${a.target} fix; reply OK ${a.ref}` : `the ${a.target} rotation; reply ROTATE ${a.ref}`}.` };
+    }
   }
 
   const approval = candidates[0];

@@ -90,8 +90,9 @@ async function loadRepos(): Promise<Array<RepoFiles & { packageJson: string | nu
 const fmt = (list: string[]) => (list.length ? list.join(", ") : "none");
 const deadline = (now: Date) => new Date(now.getTime() + config().escalationMs).toISOString();
 
-function request(incident: Incident, kind: ApprovalRequest["kind"], ref: number, target: string, owner: Person, backup: Person | undefined, now: Date) {
-  const a: ApprovalRequest = { ref, kind, target, owner, backup, approvers: [owner.phone], requestedAt: now.toISOString(), deadline: deadline(now), status: "pending" };
+function request(incident: Incident, kind: ApprovalRequest["kind"], target: string, owner: Person, backup: Person | undefined, now: Date, prNumber?: number) {
+  const ref = incident.nextRef++;
+  const a: ApprovalRequest = { ref, kind, target, prNumber, owner, backup, approvers: [owner.phone], requestedAt: now.toISOString(), deadline: deadline(now), status: "pending" };
   incident.approvals[approvalKey(kind, ref)] = a;
   return a;
 }
@@ -161,7 +162,7 @@ export async function openIncident(principal: string, pkg: string, version?: str
     repos: {},
     secrets: {},
     approvals: {},
-    nextRotateRef: 1,
+    nextRef: 1,
     events: [],
   };
   logEvent(incident, "opened", `${advisory.package}@${advisory.badVersions.join(",")} reported by ${owners.lead.name}`, now);
@@ -188,7 +189,7 @@ export async function openIncident(principal: string, pkg: string, version?: str
       } else {
         state.pr = await openPinPr(incident, f.repo, files);
         state.status = "awaiting_approval";
-        const a = request(incident, "merge", state.pr.number, f.repo, cfg.owner, cfg.backup ?? owners.backup, now);
+        const a = request(incident, "merge", f.repo, cfg.owner, cfg.backup ?? owners.backup, now, state.pr.number);
         asks.push({ to: cfg.owner, line: approvalLine(a, incident) });
         logEvent(incident, "pr", `${f.repo}: opened ${state.pr.url}`, now);
       }
@@ -208,7 +209,7 @@ export async function openIncident(principal: string, pkg: string, version?: str
     if (!cfg) continue;
     incident.secrets[name].repos = reposForSecret;
     incident.secrets[name].status = "awaiting_approval";
-    const a = request(incident, "rotate", incident.nextRotateRef++, name, cfg.owner, cfg.backup ?? owners.backup, now);
+    const a = request(incident, "rotate", name, cfg.owner, cfg.backup ?? owners.backup, now);
     asks.push({ to: cfg.owner, line: approvalLine(a, incident) });
   }
 
@@ -369,7 +370,7 @@ export async function tick(now = new Date()): Promise<{ sent: Delivery[]; change
           const pr = await gh().pr(repo.repo, number);
           repo.pr = { number, url: pr.url, branch: pr.branch, headSha: pr.headSha, ci: "pending", source: "devin" };
           repo.status = "awaiting_approval";
-          const a = request(incident, "merge", number, repo.repo, cfg.owner, cfg.backup ?? owners.backup, now);
+          const a = request(incident, "merge", repo.repo, cfg.owner, cfg.backup ?? owners.backup, now, number);
           out.push({ to: cfg.owner, reason: "owner-request", text: `Blast Radius ${incident.id}: Devin finished the ${repo.repo} fix (code change + upgrade). ${approvalLine(a, incident)}` });
           logEvent(incident, "pr", `${repo.repo}: Devin opened ${pr.url}`, now);
           changes.push(`${repo.repo}: Devin PR #${number}`);
@@ -378,7 +379,7 @@ export async function tick(now = new Date()): Promise<{ sent: Delivery[]; change
           const files = { packageJson: (await gh().getFile(repo.repo, "package.json"))?.content ?? null, lockfile: (await gh().getFile(repo.repo, "package-lock.json"))?.content ?? null };
           try {
             repo.pr = await openPinPr(incident, repo.repo, files);
-            const a = request(incident, "merge", repo.pr.number, repo.repo, cfg.owner, cfg.backup ?? owners.backup, now);
+            const a = request(incident, "merge", repo.repo, cfg.owner, cfg.backup ?? owners.backup, now, repo.pr.number);
             out.push({ to: cfg.owner, reason: "owner-request", text: `Blast Radius ${incident.id}: ${why}; opened a pin-only PR for ${repo.repo}. It may need a code change. ${approvalLine(a, incident)}` });
           } catch (error) {
             repo.note = String(error).slice(0, 200);
@@ -395,7 +396,8 @@ export async function tick(now = new Date()): Promise<{ sent: Delivery[]; change
         const checks = await gh().checks(repo.repo, repo.pr.headSha ?? "");
         if (checks.state === "pending") continue;
         repo.pr.ci = checks.state;
-        const a = incident.approvals[approvalKey("merge", repo.pr.number)];
+        const prNumber = repo.pr.number;
+        const a = Object.values(incident.approvals).find((x) => x.kind === "merge" && x.target === repo.repo && x.prNumber === prNumber);
         if (checks.state === "failure") {
           repo.pr.failingCheck = checks.failing;
           if (repo.status !== "needs_human") repo.status = "ci_failed";

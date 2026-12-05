@@ -127,6 +127,8 @@ export interface ApprovalRequest {
   ref: number;
   kind: ApprovalKind;
   target: string;
+  /** For merges: the PR this approval is bound to. */
+  prNumber?: number;
   owner: Person;
   backup?: Person;
   approvers: string[];
@@ -158,7 +160,8 @@ export interface Incident {
   repos: Record<string, RepoState>;
   secrets: Record<string, SecretState>;
   approvals: Record<string, ApprovalRequest>;
-  nextRotateRef: number;
+  /** Next approval reference (OK <n> / ROTATE <n>), unique within the incident. */
+  nextRef: number;
   events: IncidentEvent[];
 }
 

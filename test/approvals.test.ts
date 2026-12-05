@@ -19,7 +19,7 @@ function incident(): Incident {
     skippedRepos: [],
     repos: {},
     secrets: {},
-    nextRotateRef: 2,
+    nextRef: 14,
     events: [],
     approvals: {
       "merge:12": { ref: 12, kind: "merge", target: "payments-api", owner: judge1, backup, approvers: [judge1.phone], requestedAt: now.toISOString(), deadline, status: "pending" },
@@ -91,4 +91,25 @@ describe("escalation", () => {
 it("normalizes phones", () => {
   expect(normalizePhone("(555) 000-0002")).toBe("+15550000002");
   expect(normalizePhone("+1 555 000 0002")).toBe("+15550000002");
+
+});
+
+describe("approval refs", () => {
+  it("binds refs to one item even when two repos share a PR number", () => {
+    const inc = incident();
+    inc.approvals["merge:13"].prNumber = 7;
+    inc.approvals["merge:12"].prNumber = 7;
+    expect(resolveApproval(inc, judge1.phone, parseReply("OK 13")).approval?.target).toBe("web-storefront");
+    expect(inc.approvals["merge:12"].status).toBe("pending");
+  });
+
+  it("NO <n> holds exactly the referenced item", () => {
+    const inc = incident();
+    expect(resolveApproval(inc, judge2.phone, parseReply("NO 1")).outcome).toBe("refused");
+    expect(inc.approvals["rotate:1"].status).toBe("failed");
+  });
+
+  it("asks for the right verb when the ref is a different kind", () => {
+    expect((resolveApproval(incident(), judge2.phone, parseReply("OK 1")) as { message: string }).message).toMatch(/ROTATE 1/);
+  });
 });

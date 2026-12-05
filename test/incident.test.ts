@@ -32,6 +32,10 @@ function setup(devinMode = "ok") {
   setDevin(new DryRunDevin(devinMode, 0, (repo) => gh.registerPr(repo, `devin/br-fix-${repo}`, true).url));
 }
 
+async function mergeRef(repo: string, pr: number) {
+  return Object.values((await readIncident())!.approvals).find((a) => a.kind === "merge" && a.target === repo && a.prNumber === pr)!.ref;
+}
+
 describe("incident flow (dry run)", () => {
   beforeEach(() => setup());
 
@@ -46,27 +50,27 @@ describe("incident flow (dry run)", () => {
     expect(opened.reply).toContain("Exposed secrets: NPM_TOKEN");
     expect(opened.sent.map((s) => s.to.phone).sort()).toEqual([J1, J2, PRIYA]);
     const judge1Text = opened.sent.find((s) => s.to.phone === J1)!.text;
-    expect(judge1Text).toContain("OK 12");
-    expect(judge1Text).toContain("OK 13");
+    expect(judge1Text).toContain("OK 1 ");
+    expect(judge1Text).toContain("OK 2 ");
 
-    expect((await handleMessage(J2, "OK 12", at(10))).reply).toMatch(/Not accepted.*Judge 1/);
+    expect((await handleMessage(J2, "OK 1", at(10))).reply).toMatch(/Not accepted.*Judge 1/);
     expect((await handleMessage(LEAD, "skip legacy-billing", at(15))).reply).toMatch(/Skipped legacy-billing/);
 
-    const merged = await handleMessage(J1, "OK 12", at(20));
+    const merged = await handleMessage(J1, "OK 1", at(20));
     expect(merged.reply).toBe("Merged payments-api #12. Thanks.");
     expect(merged.sent[0].to.phone).toBe(LEAD);
 
-    expect((await handleMessage(J2, "ROTATE 1", at(25))).reply).toMatch(/NPM_TOKEN rotated/);
+    expect((await handleMessage(J2, "ROTATE 4", at(25))).reply).toMatch(/NPM_TOKEN rotated/);
     expect((await handleMessage(J1, "maybe later", at(26))).reply).toMatch(/Reply OK/);
 
     const t = await tick(at(30));
     expect(t.changes).toContain("auth-service: Devin PR #15");
     const devinPr = (await readIncident())!.repos["auth-service"].pr!;
-    expect((await handleMessage(J2, `OK ${devinPr.number}`, at(40))).reply).toMatch(/Merged auth-service/);
+    expect((await handleMessage(J2, `OK ${await mergeRef("auth-service", devinPr.number)}`, at(40))).reply).toMatch(/Merged auth-service/);
 
     const esc = await tick(at(200));
     expect(esc.sent.map((s) => s.to.phone)).toContain(BACKUP);
-    expect((await handleMessage(BACKUP, "OK 13", at(210))).reply).toMatch(/Merged web-storefront/);
+    expect((await handleMessage(BACKUP, "OK 2", at(210))).reply).toMatch(/Merged web-storefront/);
 
     const closed = await handleMessage(LEAD, "CLOSE", at(300));
     expect(closed.reply).toContain("CLOSED");
@@ -85,7 +89,7 @@ describe("incident flow (dry run)", () => {
     expect(repo.status).toBe("needs_human");
     const t2 = await tick(at(6));
     expect([...t.sent, ...t2.sent].some((s) => s.to.phone === J2 && /CI failed/.test(s.text))).toBe(true);
-    const approve = await handleMessage(J2, `OK ${repo.pr!.number}`, at(10));
+    const approve = await handleMessage(J2, `OK ${await mergeRef("auth-service", repo.pr!.number)}`, at(10));
     expect(approve.reply).toMatch(/Not merged: CI failed/);
   });
 
