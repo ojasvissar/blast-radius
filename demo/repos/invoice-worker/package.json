@@ -1,0 +1,12 @@
+{
+  "name": "invoice-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@br-demo/date-utils": "1.4.1"
+  }
+}
