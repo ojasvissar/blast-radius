@@ -287,6 +287,10 @@ describe("resetRepo", () => {
       assert.equal(result.baselineSha, "commit1");
       assert.equal(blobCount, 1);
 
+      const bootstrapCall = calls.find(
+        (c) => c.method === "PUT" && c.url.endsWith("/contents/.gitkeep"),
+      );
+      assert.equal((bootstrapCall?.body as Record<string, unknown>).branch, undefined);
       const treeCall = calls.find((c) => c.method === "POST" && c.url.endsWith("/git/trees"));
       assert.equal((treeCall?.body as Record<string, unknown>).base_tree, undefined);
       const tagCall = calls.find((c) => c.method === "POST" && c.url.endsWith("/git/refs"));

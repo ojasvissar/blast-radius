@@ -524,10 +524,10 @@ async function seedRepoFromLocalDir(
 
   if (!hasDefaultBranchRef) {
     // GitHub's Git Data API rejects blob/tree creation on a 0-commit repo.
+    // Omit `branch` so GitHub initializes the repository's unborn default branch.
     await gh.request("PUT", `/repos/${org}/${repo}/contents/.gitkeep`, {
       message: "Initialize repository for demo baseline seed",
       content: Buffer.from("").toString("base64"),
-      branch: defaultBranch,
     });
   }
 
