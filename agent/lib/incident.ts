@@ -233,7 +233,7 @@ export async function openIncident(principal: string, pkg: string, version?: str
 
   const out = groupByPerson(asks, `Blast Radius ${id}: ${advisory.package}@${advisory.badVersions.join(", ")} is compromised. You own:`);
   await replaceIncident(incident);
-  const sent = await sendAll(out);
+  const sent = await sendAll(out, owners.lead);
   return { reply: lines.join("\n"), sent };
 }
 
@@ -358,7 +358,7 @@ export async function handleMessage(principal: string, text: string, now = new D
     }
     return { reply: res.message, out: [] };
   });
-  return { reply: result.reply, sent: await sendAll(result.out) };
+  return { reply: result.reply, sent: await sendAll(result.out, loadOwners().lead) };
 }
 
 /** Polls CI, Devin and approval deadlines. Safe to call often. */
@@ -431,7 +431,7 @@ export async function tick(now = new Date()): Promise<{ sent: Delivery[]; change
     if (escalations.length) changes.push(`${escalations.length / 2} escalation(s)`);
     return { out, changes };
   });
-  return { sent: await sendAll(result.out), changes: result.changes };
+  return { sent: await sendAll(result.out, owners.lead), changes: result.changes };
 }
 
 export function summary(incident: Incident): string {

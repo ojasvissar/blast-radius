@@ -6,14 +6,14 @@ import { config } from "./config";
 export interface Delivery {
   to: Person;
   text: string;
-  via: "conversation" | "notice" | "dry-run";
+  via: "conversation" | "dry-run";
   ok: boolean;
   error?: string;
 }
 
 /**
- * Texts a person first-hand. Uses Keiki's verbatim "start a conversation" send from a dedicated
- * line, then falls back to a notice (the agent relays it in that person's thread).
+ * Texts a person first-hand with Keiki's verbatim "start a conversation" send. A failed send is
+ * reported, never retried as a notice: notices run as silent turns, so the person would not see them.
  */
 export async function sendText(to: Person, text: string): Promise<Delivery> {
   const c = config();
@@ -27,15 +27,15 @@ export async function sendText(to: Person, text: string): Promise<Delivery> {
   const base = `${c.keikiApiBase}/api/v1/developer/agents/${c.keikiAgentId}`;
   const direct = await fetch(`${base}/conversations`, { method: "POST", headers, body: JSON.stringify({ phone: to.phone, text }) });
   if (direct.ok) return { to, text, via: "conversation", ok: true };
-  const notice = await fetch(`${base}/notice`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ phone: to.phone, text: `[blast-radius relay] ${text}` }),
-  });
-  if (notice.ok) return { to, text, via: "notice", ok: true };
-  return { to, text, via: "notice", ok: false, error: `conversation ${direct.status}, notice ${notice.status}: ${(await notice.text()).slice(0, 200)}` };
+  return { to, text, via: "conversation", ok: false, error: `Keiki ${direct.status}: ${(await direct.text()).slice(0, 200)}` };
 }
 
-export async function sendAll(messages: Array<{ to: Person; text: string }>) {
-  return Promise.all(messages.map((m) => sendText(m.to, m.text)));
+/** Sends in parallel. Undelivered texts are reported to `reportTo` (the lead) so nobody waits on a message that never arrived. */
+export async function sendAll(messages: Array<{ to: Person; text: string }>, reportTo?: Person) {
+  const sent = await Promise.all(messages.map((m) => sendText(m.to, m.text).catch((e) => ({ to: m.to, text: m.text, via: "conversation" as const, ok: false, error: String(e) }))));
+  const failed = [...new Set(sent.filter((d) => !d.ok && d.to.phone !== reportTo?.phone).map((d) => d.to.name))];
+  if (reportTo && failed.length) {
+    sent.push(await sendText(reportTo, `Couldn't text ${failed.join(", ")}. On a shared Keiki line they must text the agent once first; until then, relay to them yourself.`));
+  }
+  return sent;
 }
