@@ -1,13 +1,17 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { randomUUID } from "node:crypto";
 import type { Incident } from "./contracts";
 
 export interface Store {
   read(): Promise<Incident | null>;
   write(incident: Incident | null): Promise<void>;
+  /** Cross-instance lock around read-modify-write. Returns the release function. */
+  lock?(): Promise<() => Promise<void>>;
 }
 
 const KEY = "blast-radius:incident";
+const LOCK = "blast-radius:incident:lock";
 
 export class FileStore implements Store {
   constructor(readonly path: string) {}
@@ -45,6 +49,17 @@ export class UpstashStore implements Store {
   async write(incident: Incident | null) {
     await this.call(incident ? ["SET", KEY, JSON.stringify(incident)] : ["DEL", KEY]);
   }
+  async lock(timeoutMs = 25_000) {
+    const token = randomUUID();
+    const until = Date.now() + timeoutMs;
+    while ((await this.call(["SET", LOCK, token, "NX", "PX", "60000"])) !== "OK") {
+      if (Date.now() > until) throw new Error("Incident state is busy; try again.");
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return async () => {
+      await this.call(["EVAL", "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0", "1", LOCK, token]);
+    };
+  }
 }
 
 export class MemoryStore implements Store {
@@ -67,26 +82,40 @@ export function store(env: NodeJS.ProcessEnv = process.env): Store {
   const url = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL;
   const token = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
   if (url && token) return new UpstashStore(url, token);
+  if (env.VERCEL) throw new Error("Set KV_REST_API_URL and KV_REST_API_TOKEN: Vercel functions can't share a file store.");
   return new FileStore(resolve(env.BLAST_STATE_FILE || ".data/incident.json"));
 }
 
 let queue: Promise<unknown> = Promise.resolve();
 
-/** Serializes read-modify-write within one process. */
+/** Serializes read-modify-write within one process, and across instances when the store can lock. */
 export function updateIncident<T>(fn: (incident: Incident | null) => Promise<T> | T): Promise<T> {
   const run = queue.then(async () => {
     const s = store();
-    const incident = await s.read();
-    const result = await fn(incident);
-    await s.write(incident);
-    return result;
+    const release = await s.lock?.();
+    try {
+      const incident = await s.read();
+      const result = await fn(incident);
+      await s.write(incident);
+      return result;
+    } finally {
+      await release?.();
+    }
   });
   queue = run.catch(() => undefined);
   return run;
 }
 
 export function replaceIncident(incident: Incident | null): Promise<void> {
-  const run = queue.then(() => store().write(incident));
+  const run = queue.then(async () => {
+    const s = store();
+    const release = await s.lock?.();
+    try {
+      await s.write(incident);
+    } finally {
+      await release?.();
+    }
+  });
   queue = run.catch(() => undefined);
   return run;
 }
