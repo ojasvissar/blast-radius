@@ -4,9 +4,9 @@ import { tick } from "../lib/incident";
 const EVERY_MS = 20_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Polls fix PR CI, Devin sessions and approval deadlines. Cron is per minute, so it ticks 3 times a run (every 20s). */
+/** Polls fix PR CI, Devin sessions and approval deadlines. Vercel Hobby allows daily crons only; during a live incident ping GET /board/tick?key=$TICK_SECRET every 20s. */
 export default defineSchedule({
-  cron: "* * * * *",
+  cron: "0 12 * * *",
   run({ waitUntil }) {
     waitUntil(
       (async () => {
