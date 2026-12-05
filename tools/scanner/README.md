@@ -4,7 +4,7 @@ Requires Node.js 24+. From this directory, run `npm ci`, `npm test`, and
 `npm run typecheck`.
 
 ```ts
-import { findPackageMatches, parseLockfile } from "./lockfile.ts";
+import { findPackageMatches, parseLockfile } from "./any-lockfile.ts";
 
 const installed = await parseLockfile("path/to/repo");
 const matches = findPackageMatches(installed, "@br-demo/date-utils", "1.4.1");

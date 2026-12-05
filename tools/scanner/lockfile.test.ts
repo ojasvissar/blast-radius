@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { parseLockfile } from "./lockfile.ts";
+import { parseLockfile } from "./any-lockfile.ts";
 
 test("finds a single lockfile in a directory when the other format is absent", async () => {
   for (const [fixture, filename] of [

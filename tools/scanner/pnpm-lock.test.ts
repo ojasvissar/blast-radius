@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { findPackageMatches, parseLockfile, parsePnpmLock } from "./lockfile.ts";
+import { findPackageMatches, parseLockfile, parsePnpmLock } from "./any-lockfile.ts";
 
 const dateUtils = "@br-demo/date-utils";
 

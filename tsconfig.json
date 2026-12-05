@@ -22,6 +22,9 @@
   ],
   "exclude": [
     "**/*.test.ts",
-    "**/*.test.mjs"
+    "**/*.test.mjs",
+    "tools/scanner/any-lockfile.ts",
+    "tools/scanner/package-lock.ts",
+    "tools/scanner/pnpm-lock.ts"
   ]
 }
