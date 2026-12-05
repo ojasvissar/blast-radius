@@ -120,6 +120,18 @@ test("v3 reads backing metadata from non-install paths under node_modules", () =
   assert.deepEqual(findPackageMatches(packages, dateUtils, "1.4.1").map(({ path }) => path), ["node_modules/linked-date"]);
 });
 
+test("v3 reads project metadata from a link to the root", () => {
+  const packages = parsePackageLock({
+    lockfileVersion: 3,
+    packages: {
+      "": { name: dateUtils, version: "1.4.1", dependencies: { self: "file:." } },
+      "node_modules/self": { link: true, resolved: "" },
+    },
+  });
+  assert.deepEqual(findPackageMatches(packages, dateUtils, "1.4.1").map(({ path, direct }) => [path, direct]),
+    [["node_modules/self", true]]);
+});
+
 test("rejects malformed JSON, unsupported formats, invalid metadata and link targets", () => {
   assert.throws(() => parsePackageLock("{"), /Invalid package-lock.json: malformed JSON/);
   assert.throws(() => parsePackageLock([]), /lockfile must be an object/);

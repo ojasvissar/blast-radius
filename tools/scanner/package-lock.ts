@@ -160,6 +160,11 @@ function isWorkspace(location: string, patterns: string[]): boolean {
   return matches;
 }
 
+function linkLocation(resolved: string): string {
+  const location = path.normalize(resolved);
+  return location === "." ? "" : location;
+}
+
 function readModern(packages: Fields, root: Fields, rootNames: Set<string>): Entry[] {
   const records = new Map(Object.entries(packages).map(([location, value]) => {
     if (location && (path.isAbsolute(location) || path.normalize(location) !== location ||
@@ -170,7 +175,7 @@ function readModern(packages: Fields, root: Fields, rootNames: Set<string>): Ent
   }));
   const linkTargets = new Set<string>();
   for (const data of records.values()) {
-    if (data.link === true && typeof data.resolved === "string") linkTargets.add(path.normalize(data.resolved));
+    if (data.link === true && typeof data.resolved === "string") linkTargets.add(linkLocation(data.resolved));
   }
   const patterns = workspacePatterns(root);
   const entries: Entry[] = [];
@@ -186,14 +191,14 @@ function readModern(packages: Fields, root: Fields, rootNames: Set<string>): Ent
     while (flag(metadata.link, `packages[${JSON.stringify(sourcePath)}].link`)) {
       if (visited.has(sourcePath)) invalid(`${at} has a cyclic link target`);
       visited.add(sourcePath);
-      const target = string(metadata.resolved, `packages[${JSON.stringify(sourcePath)}].resolved`);
-      if (!target) invalid(`${at} is missing a link target`);
-      sourcePath = path.normalize(target);
+      const target = metadata.resolved === "" ? "" : string(metadata.resolved, `packages[${JSON.stringify(sourcePath)}].resolved`);
+      if (target === undefined) invalid(`${at} is missing a link target`);
+      sourcePath = linkLocation(target);
       const next = records.get(sourcePath);
       if (!next) invalid(`${at} references missing link target ${JSON.stringify(sourcePath)}`);
       metadata = next;
     }
-    const workspace = sourcePath !== location && isWorkspace(sourcePath, patterns);
+    const workspace = sourcePath !== "" && sourcePath !== location && isWorkspace(sourcePath, patterns);
     if (workspace && location === rootModules + installName) {
       rootNames.add(installName);
     }
