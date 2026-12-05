@@ -77,6 +77,22 @@ Run `npm run reset` before each rehearsal. It closes the fix PRs and restores th
 
 ---
 
+## Advisory watcher
+
+Every 5 minutes, `agent/schedules/watch.ts` checks for new npm malware in [OSV](https://osv.dev) (`MAL-*` entries) and the [GitHub Advisory Database](https://github.com/advisories?query=type%3Amalware+ecosystem%3Anpm). It checks each hit against every repo's lockfile, and when one of your repos uses an affected version it texts the lead once:
+
+```text
+Blast Radius watch: MAL-2026-1234 (OSV) reports some-pkg as malicious: ...
+Used in: payments-api (some-pkg@2.1.0, direct).
+Reply "some-pkg 2.1.0 is compromised" to open an incident.
+```
+
+It only warns. Opening an incident, PRs and rotations still need the lead and owners.
+
+- `npm run watch` runs one pass. Add `--reset` to forget which advisories were already sent.
+- `WATCH_FEEDS=osv,github` picks the feeds. In dry run the default is `fixture`, the staged demo advisory, so `npm run demo` starts with the agent texting first.
+- `WATCH_LOOKBACK_MS` sets how far back the first pass looks (default 24 hours).
+
 ## Text commands
 
 | Who | Text | Effect |
@@ -110,6 +126,7 @@ Each number `<n>` is unique within the incident and is shown in the text that as
 agent/            the Eve agent: instructions, tools, Keiki extension, schedule, board route
 agent/lib/        incident engine, approval rules, owners.yaml loader
 tools/scanner/    lockfile parsing, CI log check, OSV lookup
+tools/watcher/    OSV + GitHub malware feeds and version-range matching
 tools/fixers/     pin PRs, GitHub client, Devin client
 tools/secrets/    GitHub Actions secret rotation
 shared/           types, config, incident storage, texting
